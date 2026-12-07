@@ -71,6 +71,7 @@ Available endpoints:
 | POST | `/api/v1/auth/register` | Public | Register a user and create their business |
 | POST | `/api/v1/auth/login` | Public | Authenticate and receive an access token |
 | GET | `/api/v1/auth/me` | Authenticated | Retrieve the current user's information |
+| GET | `/api/v1/auth/me/businesses` | Authenticated | Retrieve the businesses associated with the current user, including their roles |
 
 ### Registration
 
@@ -109,6 +110,24 @@ The default token expiration is 15 minutes.
 ### Current user
 
 `GET /api/v1/auth/me` requires a valid Bearer token and returns the authenticated user's ID, name and email.
+
+### User businesses
+
+`GET /api/v1/auth/me/businesses` requires a valid Bearer token and returns all businesses associated with the authenticated user, including their business ID, name and membership role.
+
+Example response:
+
+```json
+[
+  {
+    "businessId": 9,
+    "businessName": "BizPulse Demo",
+    "role": "OWNER"
+  }
+]
+```
+
+The user ID is extracted from the JWT. The endpoint only returns businesses where the authenticated user has a membership.
 
 ### Configuration
 
@@ -163,6 +182,7 @@ It currently includes:
 - Register
 - Login
 - Get Current User
+- Get My Businesses
 
 The Login request stores the returned JWT in the `accessToken` environment variable. Authenticated requests use this variable for Bearer authentication.
 
@@ -195,7 +215,7 @@ bizpulse/
 
 The initial backend infrastructure, PostgreSQL integration, Flyway database migration and JWT authentication flow are implemented.
 
-Registration, login and current-user retrieval have been manually tested with Postman. Automated backend tests cover authentication services, JWT security and registration transaction behavior.
+Registration, login, current-user retrieval and authenticated business listing have been manually tested with Postman. Automated backend tests cover authentication services, JWT security, business listing and registration transaction behavior.
 
 Frontend development and the remaining MVP modules are pending.
 
