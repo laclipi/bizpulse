@@ -31,3 +31,16 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Environment variables and secrets ###
+.env
+.env.*
+!.env.example
+
+### Postman local environments ###
+postman/environments/*.postman_environment.json
+!postman/environments/*.example.json
+
+### Postman local workspace data ###
+postman/environments/.postman/
+postman/environments/postman/
