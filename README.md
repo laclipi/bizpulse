@@ -60,11 +60,129 @@ See the project documentation:
 - [Architecture](docs/architecture.md)
 - [Data model](docs/data-model.md)
 
+## Authentication
+
+The backend provides stateless authentication using Spring Security and JWT.
+
+Available endpoints:
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/v1/auth/register` | Public | Register a user and create their business |
+| POST | `/api/v1/auth/login` | Public | Authenticate and receive an access token |
+| GET | `/api/v1/auth/me` | Authenticated | Retrieve the current user's information |
+
+### Registration
+
+Example request:
+
+```json
+{
+  "name": "BizPulse Test",
+  "email": "test@bizpulse.local",
+  "password": "TestPassword123",
+  "businessName": "BizPulse Demo"
+}
+```
+
+Registration creates the user, their business, an OWNER membership and the initial business module assignments in a single transaction.
+
+### Login
+
+Example request:
+
+```json
+{
+  "email": "test@bizpulse.local",
+  "password": "TestPassword123"
+}
+```
+
+A successful login returns a JWT access token. Use it in subsequent requests:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+The default token expiration is 15 minutes.
+
+### Current user
+
+`GET /api/v1/auth/me` requires a valid Bearer token and returns the authenticated user's ID, name and email.
+
+### Configuration
+
+The backend requires a Base64-encoded JWT secret of at least 32 bytes, provided through the `JWT_SECRET` environment variable.
+
+Optional configuration:
+
+| Variable | Default | Description |
+|---|---|---|
+| `JWT_SECRET` | Required | Base64-encoded signing secret |
+| `JWT_EXPIRATION_MS` | `900000` | Token lifetime in milliseconds |
+| `DB_URL` | `jdbc:postgresql://localhost:5433/bizpulse` | Database connection URL |
+| `DB_USERNAME` | `bizpulse` | Database username |
+| `DB_PASSWORD` | `bizpulse_dev` | Database password |
+
+**Security:** Never commit real secrets, passwords or access tokens to the repository. Use environment variables for sensitive configuration.
+
+## Running the backend
+
+Start PostgreSQL from the project root:
+
+```bash
+docker compose up -d
+```
+
+Then, from the `backend` directory, configure `JWT_SECRET` and start the application:
+
+```bash
+./mvnw spring-boot:run
+```
+
+On Windows CMD, use:
+
+```cmd
+.\mvnw.cmd spring-boot:run
+```
+
+The API is available at `http://localhost:8080`.
+
+Flyway manages database migrations and Hibernate validates the resulting schema.
+
+## API testing with Postman
+
+The native Postman collection is versioned under:
+
+```text
+backend/postman/collection/
+```
+
+It currently includes:
+
+- Register
+- Login
+- Get Current User
+
+The Login request stores the returned JWT in the `accessToken` environment variable. Authenticated requests use this variable for Bearer authentication.
+
+The environment example is located at:
+
+```text
+backend/postman/environments/
+```
+
+Use a local environment for actual credentials and tokens. Do not commit local secrets.
+
 ## Project structure
 
 ```text
 bizpulse/
 ├── backend/
+│   ├── src/
+│   └── postman/
+│       ├── collection/
+│       └── environments/
 ├── frontend/
 ├── docs/
 │   ├── architecture.md
@@ -75,10 +193,14 @@ bizpulse/
 
 ## Project status
 
-<em>Initial project setup and architecture documentation in progress.</em>
+The initial backend infrastructure, PostgreSQL integration, Flyway database migration and JWT authentication flow are implemented.
+
+Registration, login and current-user retrieval have been manually tested with Postman. Automated backend tests cover authentication services, JWT security and registration transaction behavior.
+
+Frontend development and the remaining MVP modules are pending.
 
 ## Future development
 
 The platform is designed to grow through additional modules, such as inventory, invoicing, advanced reporting and subscription management.
 
-These features are outside the initial MVP scope.</em>
+These features are outside the initial MVP scope.
