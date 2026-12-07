@@ -2,25 +2,29 @@
 package com.bizpulse.auth.security;
 
 import java.time.Instant;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.bizpulse.auth.service.RegistrationService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 class AuthSecurityIntegrationTests {
 
         @Autowired
@@ -29,30 +33,22 @@ class AuthSecurityIntegrationTests {
         @Autowired
         private JwtEncoder jwtEncoder;
 
+        @Autowired
+        private RegistrationService registrationService;
+
         @Test
         void shouldRejectRequestWithoutToken() throws Exception {
                 mockMvc.perform(get("/api/v1/auth/me"))
+                                .andExpect(status().isUnauthorized());
+
+                mockMvc.perform(get("/api/v1/auth/me/businesses"))
                                 .andExpect(status().isUnauthorized());
         }
 
         @Test
         void shouldAcceptRequestWithValidToken() throws Exception {
-                Instant now = Instant.now();
-
-                JwtClaimsSet claims = JwtClaimsSet.builder()
-                                .issuer("bizpulse-api")
-                                .issuedAt(now)
-                                .expiresAt(now.plusSeconds(900))
-                                .subject("9")
-                                .claim("name", "BizPulse Test")
-                                .claim("email", "test@bizpulse.local")
-                                .build();
-
-                String token = jwtEncoder.encode(
-                                JwtEncoderParameters.from(
-                                                JwsHeader.with(MacAlgorithm.HS256).build(),
-                                                claims))
-                                .getTokenValue();
+                String token = createToken(
+                                "9", "BizPulse Test", "test@bizpulse.local");
 
                 mockMvc.perform(get("/api/v1/auth/me")
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -63,23 +59,35 @@ class AuthSecurityIntegrationTests {
         }
 
         @Test
+        void shouldReturnBusinessesForAuthenticatedUser() throws Exception {
+                String email = "business-test-" + UUID.randomUUID() + "@bizpulse.local";
+
+                // Creamos un usuario y su primera empresa mediante el flujo real de registro.
+                var registration = registrationService.register(
+                                "Business Test",
+                                email,
+                                "BizPulse123!",
+                                "Empresa de Prueba");
+
+                String token = createToken(
+                                registration.user().getId().toString(),
+                                registration.user().getName(),
+                                registration.user().getEmail());
+
+                mockMvc.perform(get("/api/v1/auth/me/businesses")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].businessId")
+                                                .value(registration.business().getId().intValue()))
+                                .andExpect(jsonPath("$[0].businessName").value("Empresa de Prueba"))
+                                .andExpect(jsonPath("$[0].role").value("OWNER"));
+        }
+
+        @Test
         void shouldRejectRequestWithTamperedToken() throws Exception {
-                Instant now = Instant.now();
-
-                JwtClaimsSet claims = JwtClaimsSet.builder()
-                                .issuer("bizpulse-api")
-                                .issuedAt(now)
-                                .expiresAt(now.plusSeconds(900))
-                                .subject("9")
-                                .claim("name", "BizPulse Test")
-                                .claim("email", "test@bizpulse.local")
-                                .build();
-
-                String validToken = jwtEncoder.encode(
-                                JwtEncoderParameters.from(
-                                                JwsHeader.with(MacAlgorithm.HS256).build(),
-                                                claims))
-                                .getTokenValue();
+                String validToken = createToken(
+                                "9", "BizPulse Test", "test@bizpulse.local");
 
                 // Alteramos el primer carácter de la firma del JWT.
                 String[] parts = validToken.split("\\.");
@@ -91,5 +99,24 @@ class AuthSecurityIntegrationTests {
                 mockMvc.perform(get("/api/v1/auth/me")
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + tamperedToken))
                                 .andExpect(status().isUnauthorized());
+        }
+
+        private String createToken(String userId, String name, String email) {
+                Instant now = Instant.now();
+
+                JwtClaimsSet claims = JwtClaimsSet.builder()
+                                .issuer("bizpulse-api")
+                                .issuedAt(now)
+                                .expiresAt(now.plusSeconds(900))
+                                .subject(userId)
+                                .claim("name", name)
+                                .claim("email", email)
+                                .build();
+
+                return jwtEncoder.encode(
+                                JwtEncoderParameters.from(
+                                                JwsHeader.with(MacAlgorithm.HS256).build(),
+                                                claims))
+                                .getTokenValue();
         }
 }

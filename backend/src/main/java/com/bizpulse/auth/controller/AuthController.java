@@ -1,13 +1,17 @@
+
 package com.bizpulse.auth.controller;
 
 import org.springframework.http.HttpStatus;
-
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.bizpulse.auth.dto.CurrentUserResponse;
 import com.bizpulse.auth.dto.LoginRequest;
 import com.bizpulse.auth.dto.LoginResponse;
 import com.bizpulse.auth.dto.RegisterRequest;
@@ -16,11 +20,8 @@ import com.bizpulse.auth.service.AuthResult;
 import com.bizpulse.auth.service.AuthService;
 import com.bizpulse.auth.service.RegistrationResult;
 import com.bizpulse.auth.service.RegistrationService;
-
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.GetMapping;
-import com.bizpulse.auth.dto.CurrentUserResponse;
+import com.bizpulse.business.dto.UserBusinessResponse;
+import com.bizpulse.business.service.UserBusinessService;
 
 import jakarta.validation.Valid;
 
@@ -30,12 +31,15 @@ public class AuthController {
 
     private final RegistrationService registrationService;
     private final AuthService authService;
+    private final UserBusinessService userBusinessService;
 
     public AuthController(
             RegistrationService registrationService,
-            AuthService authService) {
+            AuthService authService,
+            UserBusinessService userBusinessService) {
         this.registrationService = registrationService;
         this.authService = authService;
+        this.userBusinessService = userBusinessService;
     }
 
     @PostMapping("/register")
@@ -67,12 +71,17 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public CurrentUserResponse me(
-            @AuthenticationPrincipal Jwt jwt) {
-
+    public CurrentUserResponse me(@AuthenticationPrincipal Jwt jwt) {
         return new CurrentUserResponse(
                 Long.valueOf(jwt.getSubject()),
                 jwt.getClaimAsString("name"),
                 jwt.getClaimAsString("email"));
+    }
+
+    @GetMapping("/me/businesses")
+    public java.util.List<UserBusinessResponse> myBusinesses(
+            @AuthenticationPrincipal Jwt jwt) {
+        Long userId = Long.valueOf(jwt.getSubject());
+        return userBusinessService.findBusinessesByUserId(userId);
     }
 }
