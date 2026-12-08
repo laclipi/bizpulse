@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.bizpulse.membership.BusinessMembership;
 import com.bizpulse.membership.MembershipRole;
 import com.bizpulse.membership.repository.BusinessMembershipRepository;
+import com.bizpulse.tenant.BusinessContext;
 
 @Service("businessAuthorization")
 public class BusinessAuthorizationService {
@@ -21,13 +22,23 @@ public class BusinessAuthorizationService {
     }
 
     /**
-     * Comprueba que el usuario autenticado pertenece a la empresa
-     * y tiene uno de los roles permitidos.
-     *
-     * La identidad se obtiene del JWT validado por Spring Security,
-     * nunca de un userId enviado por el cliente.
+     * Comprueba que la empresa solicitada coincide con la activa
+     * y que el usuario tiene uno de los roles permitidos.
      */
     public boolean hasRole(Long businessId, MembershipRole... allowedRoles) {
+
+        // Si hay contexto activo, la URL debe referirse a esa misma empresa.
+        BusinessContext.BusinessContextData context = BusinessContext.get();
+
+        if (context != null) {
+            if (!context.businessId().equals(businessId)) {
+                return false;
+            }
+
+            return containsRole(context.role(), allowedRoles);
+        }
+
+        // Compatibilidad para llamadas sin contexto activo.
         Authentication authentication = SecurityContextHolder
                 .getContext()
                 .getAuthentication();

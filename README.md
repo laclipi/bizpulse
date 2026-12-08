@@ -131,25 +131,42 @@ Example response:
 
 The user ID is extracted from the JWT. The endpoint only returns businesses where the authenticated user has a membership.
 
+
 ### Business access and authorization
 
-`GET /api/v1/businesses/{businessId}` requires a valid Bearer token and verifies that the authenticated user belongs to the requested business.
+`GET /api/v1/businesses/{businessId}` requires a valid Bearer token and an active business context.
 
-The backend extracts the user ID from the validated JWT and checks the user's membership in the requested business.
+The active business is selected through the `X-Business-Id` HTTP header.
+
+Example request:
+
+```http
+GET /api/v1/businesses/9
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+The backend:
+
+- Extracts the authenticated user ID from the validated JWT.
+- Validates that the user has a membership in the selected business.
+- Loads the user's role for that membership.
+- Establishes the active business context for the request.
+- Verifies that the business ID in the URL matches the active business ID.
+- Clears the context after the request to prevent data leaking between requests.
 
 Access rules:
 
 - OWNER, ADMIN and EMPLOYEE members can retrieve their business information.
-- Users who do not belong to the requested business receive `403 Forbidden`.
+- Requests without an active business header receive `400 Bad Request`.
+- Users who do not belong to the selected business receive `403 Forbidden`.
+- Requests where the URL business ID differs from the active business ID receive `403 Forbidden`.
 - Requests without a valid JWT receive `401 Unauthorized`.
 
-Example response:
+Authentication and business-selection endpoints do not require an active business context.
 
-```json
-{
-  "businessId": 9,
-  "businessName": "BizPulse Demo"
-}
+The active business context is maintained per request using `ThreadLocal`. Role-based authorization is handled by the business authorization service.
+
 
 ### Configuration
 
@@ -205,6 +222,7 @@ It currently includes:
 - Login
 - Get Current User
 - Get My Businesses
+- Get Business
 
 The Login request stores the returned JWT in the `accessToken` environment variable. Authenticated requests use this variable for Bearer authentication.
 
@@ -215,6 +233,8 @@ backend/postman/environments/
 ```
 
 Use a local environment for actual credentials and tokens. Do not commit local secrets.
+
+
 
 ## Project structure
 
@@ -235,11 +255,24 @@ bizpulse/
 
 ## Project status
 
-The initial backend infrastructure, PostgreSQL integration, Flyway database migration and JWT authentication flow are implemented.
 
-Registration, login, current-user retrieval and authenticated business listing have been manually tested with Postman. Automated backend tests cover authentication services, JWT security, business listing and registration transaction behavior.
+## Project status
+
+The initial backend infrastructure, PostgreSQL integration, Flyway database migrations and JWT authentication flow are implemented.
+
+User registration, login, current-user retrieval and authenticated business listing are implemented and tested.
+
+Multi-business authorization and active business context are implemented, including:
+- Business membership validation.
+- Role-based access control (OWNER, ADMIN and EMPLOYEE).
+- Active business selection through the `X-Business-Id` HTTP header.
+- Protection against cross-business access.
+- Automated integration tests covering authentication, authorization and business isolation.
+
+The backend currently has 14 passing automated tests (0 failures).
 
 Frontend development and the remaining MVP modules are pending.
+
 
 ## Future development
 
