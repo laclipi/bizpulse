@@ -21,6 +21,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bizpulse.auth.service.RegistrationService;
+import com.bizpulse.membership.BusinessMembership;
+import com.bizpulse.membership.MembershipRole;
+import com.bizpulse.membership.repository.BusinessMembershipRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,6 +38,9 @@ class AuthSecurityIntegrationTests {
 
         @Autowired
         private RegistrationService registrationService;
+
+        @Autowired
+        private BusinessMembershipRepository membershipRepository;
 
         @Test
         void shouldRejectRequestWithoutToken() throws Exception {
@@ -87,6 +93,56 @@ class AuthSecurityIntegrationTests {
         }
 
         @Test
+        void shouldRejectAuthenticatedRequestWithoutActiveBusiness() throws Exception {
+                String email = "no-header-" + UUID.randomUUID() + "@bizpulse.local";
+
+                var registration = registrationService.register(
+                                "Test User",
+                                email,
+                                "BizPulse123!",
+                                "Empresa de Prueba");
+
+                String token = createToken(
+                                registration.user().getId().toString(),
+                                registration.user().getName(),
+                                registration.user().getEmail());
+
+                mockMvc.perform(get("/api/v1/businesses/{businessId}",
+                                registration.business().getId())
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                                .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void shouldRejectActiveBusinessThatDoesNotBelongToUser() throws Exception {
+                String firstEmail = "member-" + UUID.randomUUID() + "@bizpulse.local";
+                String secondEmail = "outsider-" + UUID.randomUUID() + "@bizpulse.local";
+
+                var firstRegistration = registrationService.register(
+                                "First User",
+                                firstEmail,
+                                "BizPulse123!",
+                                "Primera Empresa");
+
+                var secondRegistration = registrationService.register(
+                                "Second User",
+                                secondEmail,
+                                "BizPulse123!",
+                                "Segunda Empresa");
+
+                String token = createToken(
+                                firstRegistration.user().getId().toString(),
+                                firstRegistration.user().getName(),
+                                firstRegistration.user().getEmail());
+
+                mockMvc.perform(get("/api/v1/businesses/{businessId}",
+                                secondRegistration.business().getId())
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                                .header("X-Business-Id", secondRegistration.business().getId().toString()))
+                                .andExpect(status().isForbidden());
+        }
+
+        @Test
         void shouldAllowOwnerToAccessOwnBusiness() throws Exception {
                 String email = "owner-" + UUID.randomUUID() + "@bizpulse.local";
 
@@ -103,7 +159,8 @@ class AuthSecurityIntegrationTests {
 
                 mockMvc.perform(get("/api/v1/businesses/{businessId}",
                                 registration.business().getId())
-                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                                .header("X-Business-Id", registration.business().getId().toString()))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.businessId")
                                                 .value(registration.business().getId().intValue()))
@@ -136,7 +193,8 @@ class AuthSecurityIntegrationTests {
 
                 mockMvc.perform(get("/api/v1/businesses/{businessId}",
                                 secondRegistration.business().getId())
-                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                                .header("X-Business-Id", secondRegistration.business().getId().toString()))
                                 .andExpect(status().isForbidden());
         }
 
@@ -174,5 +232,41 @@ class AuthSecurityIntegrationTests {
                                                 JwsHeader.with(MacAlgorithm.HS256).build(),
                                                 claims))
                                 .getTokenValue();
+        }
+
+        @Test
+        void shouldForbidAccessWhenUrlBusinessDiffersFromActiveBusiness() throws Exception {
+                String firstEmail = "active-" + UUID.randomUUID() + "@bizpulse.local";
+                String secondEmail = "other-" + UUID.randomUUID() + "@bizpulse.local";
+
+                var firstRegistration = registrationService.register(
+                                "First User",
+                                firstEmail,
+                                "BizPulse123!",
+                                "Primera Empresa");
+
+                var secondRegistration = registrationService.register(
+                                "Second User",
+                                secondEmail,
+                                "BizPulse123!",
+                                "Segunda Empresa");
+
+                // El primer usuario también pertenece a la segunda empresa.
+                membershipRepository.save(new BusinessMembership(
+                                firstRegistration.user(),
+                                secondRegistration.business(),
+                                MembershipRole.EMPLOYEE));
+
+                String token = createToken(
+                                firstRegistration.user().getId().toString(),
+                                firstRegistration.user().getName(),
+                                firstRegistration.user().getEmail());
+
+                // Empresa activa: primera. Empresa solicitada en URL: segunda.
+                mockMvc.perform(get("/api/v1/businesses/{businessId}",
+                                secondRegistration.business().getId())
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                                .header("X-Business-Id", firstRegistration.business().getId().toString()))
+                                .andExpect(status().isForbidden());
         }
 }
