@@ -88,6 +88,8 @@ Example request:
 
 Registration creates the user, their business, an OWNER membership and the initial business module assignments in a single transaction.
 
+| GET | `/api/v1/businesses/{businessId}` | Business member | Retrieve a business by ID. |
+
 ### Login
 
 Example request:
@@ -128,6 +130,26 @@ Example response:
 ```
 
 The user ID is extracted from the JWT. The endpoint only returns businesses where the authenticated user has a membership.
+
+### Business access and authorization
+
+`GET /api/v1/businesses/{businessId}` requires a valid Bearer token and verifies that the authenticated user belongs to the requested business.
+
+The backend extracts the user ID from the validated JWT and checks the user's membership in the requested business.
+
+Access rules:
+
+- OWNER, ADMIN and EMPLOYEE members can retrieve their business information.
+- Users who do not belong to the requested business receive `403 Forbidden`.
+- Requests without a valid JWT receive `401 Unauthorized`.
+
+Example response:
+
+```json
+{
+  "businessId": 9,
+  "businessName": "BizPulse Demo"
+}
 
 ### Configuration
 
