@@ -43,6 +43,9 @@ class AuthSecurityIntegrationTests {
 
                 mockMvc.perform(get("/api/v1/auth/me/businesses"))
                                 .andExpect(status().isUnauthorized());
+
+                mockMvc.perform(get("/api/v1/businesses/1"))
+                                .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -62,7 +65,6 @@ class AuthSecurityIntegrationTests {
         void shouldReturnBusinessesForAuthenticatedUser() throws Exception {
                 String email = "business-test-" + UUID.randomUUID() + "@bizpulse.local";
 
-                // Creamos un usuario y su primera empresa mediante el flujo real de registro.
                 var registration = registrationService.register(
                                 "Business Test",
                                 email,
@@ -82,6 +84,60 @@ class AuthSecurityIntegrationTests {
                                                 .value(registration.business().getId().intValue()))
                                 .andExpect(jsonPath("$[0].businessName").value("Empresa de Prueba"))
                                 .andExpect(jsonPath("$[0].role").value("OWNER"));
+        }
+
+        @Test
+        void shouldAllowOwnerToAccessOwnBusiness() throws Exception {
+                String email = "owner-" + UUID.randomUUID() + "@bizpulse.local";
+
+                var registration = registrationService.register(
+                                "Business Owner",
+                                email,
+                                "BizPulse123!",
+                                "Mi Empresa");
+
+                String token = createToken(
+                                registration.user().getId().toString(),
+                                registration.user().getName(),
+                                registration.user().getEmail());
+
+                mockMvc.perform(get("/api/v1/businesses/{businessId}",
+                                registration.business().getId())
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.businessId")
+                                                .value(registration.business().getId().intValue()))
+                                .andExpect(jsonPath("$.businessName").value("Mi Empresa"));
+        }
+
+        @Test
+        void shouldForbidUserFromAccessingAnotherBusiness() throws Exception {
+                String firstEmail = "first-" + UUID.randomUUID() + "@bizpulse.local";
+                String secondEmail = "second-" + UUID.randomUUID() + "@bizpulse.local";
+
+                // Creamos dos usuarios independientes, cada uno con su propia empresa.
+                var firstRegistration = registrationService.register(
+                                "First User",
+                                firstEmail,
+                                "BizPulse123!",
+                                "Primera Empresa");
+
+                var secondRegistration = registrationService.register(
+                                "Second User",
+                                secondEmail,
+                                "BizPulse123!",
+                                "Segunda Empresa");
+
+                // El token pertenece al primer usuario, pero solicitamos la segunda empresa.
+                String token = createToken(
+                                firstRegistration.user().getId().toString(),
+                                firstRegistration.user().getName(),
+                                firstRegistration.user().getEmail());
+
+                mockMvc.perform(get("/api/v1/businesses/{businessId}",
+                                secondRegistration.business().getId())
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                                .andExpect(status().isForbidden());
         }
 
         @Test
