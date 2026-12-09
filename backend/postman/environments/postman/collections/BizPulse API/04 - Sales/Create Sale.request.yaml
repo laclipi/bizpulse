@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/sales"
+method: POST
+headers:
+  X-Business-Id: "{{businessId}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"customerId\": 1,\r
+
+    \    \"amount\": 150.50,\r
+
+    \    \"saleDate\": \"2026-12-09\"\r
+
+    }"
+order: 1000
