@@ -1,5 +1,5 @@
 
-package com.bizpulse.sale.controller;
+package com.bizpulse.sale;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -130,32 +130,32 @@ class SaleControllerIntegrationTests {
     }
 
     @Test
-void shouldCancelSaleFromActiveBusiness() throws Exception {
-    TestBusiness business = createTestBusiness("cancel");
+    void shouldCancelSaleFromActiveBusiness() throws Exception {
+        TestBusiness business = createTestBusiness("cancel");
 
-    Long saleId = createSale(business, null);
+        Long saleId = createSale(business, null);
 
-    mockMvc.perform(patch(SALES_URL + "/{saleId}/cancel", saleId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
-            .header("X-Business-Id", business.businessId().toString()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(saleId))
-            .andExpect(jsonPath("$.status").value("CANCELLED"));
-}
+        mockMvc.perform(patch(SALES_URL + "/{saleId}/cancel", saleId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+                .header("X-Business-Id", business.businessId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(saleId))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
 
-@Test
-void shouldNotAllowCancelSaleFromAnotherBusiness() throws Exception {
-    TestBusiness firstBusiness = createTestBusiness("cancel-owner");
-    TestBusiness secondBusiness = createTestBusiness("cancel-other");
+    @Test
+    void shouldNotAllowCancelSaleFromAnotherBusiness() throws Exception {
+        TestBusiness firstBusiness = createTestBusiness("cancel-owner");
+        TestBusiness secondBusiness = createTestBusiness("cancel-other");
 
-    Long saleId = createSale(firstBusiness, null);
+        Long saleId = createSale(firstBusiness, null);
 
-    mockMvc.perform(patch(SALES_URL + "/{saleId}/cancel", saleId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondBusiness.token())
-            .header("X-Business-Id", secondBusiness.businessId().toString()))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
-}
+        mockMvc.perform(patch(SALES_URL + "/{saleId}/cancel", saleId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondBusiness.token())
+                .header("X-Business-Id", secondBusiness.businessId().toString()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
 
     @Test
     void shouldNotAllowCustomerFromAnotherBusiness() throws Exception {
