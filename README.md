@@ -30,11 +30,11 @@ The goal is to provide a clear, practical and extensible tool to help business o
 
 ### Backend
 - Java 21
-- Spring Boot
+- Spring Boot 4.2.0
 - Spring Security
 - JWT authentication
 - Spring Data JPA
-- PostgreSQL
+- PostgreSQL 17
 - Flyway
 - Maven Wrapper
 
@@ -88,8 +88,6 @@ Example request:
 
 Registration creates the user, their business, an OWNER membership and the initial business module assignments in a single transaction.
 
-| GET | `/api/v1/businesses/{businessId}` | Business member | Retrieve a business by ID. |
-
 ### Login
 
 Example request:
@@ -131,8 +129,7 @@ Example response:
 
 The user ID is extracted from the JWT. The endpoint only returns businesses where the authenticated user has a membership.
 
-
-### Business access and authorization
+## Business access and authorization
 
 `GET /api/v1/businesses/{businessId}` requires a valid Bearer token and an active business context.
 
@@ -167,8 +164,100 @@ Authentication and business-selection endpoints do not require an active busines
 
 The active business context is maintained per request using `ThreadLocal`. Role-based authorization is handled by the business authorization service.
 
+## Customer management
 
-### Configuration
+BizPulse provides customer management through a business-scoped REST API.
+
+Each customer belongs to a business and contains the following information:
+
+- Name and surname.
+- Email and phone.
+- Address.
+- Tax ID (NIF/CIF).
+- Internal notes.
+- Creation and update timestamps.
+
+All customer endpoints require authentication and an active business context.
+
+The active business is selected through the `X-Business-Id` header. Customer queries are always scoped to the active business.
+
+### Customer endpoints
+
+Base path: `/api/v1/customers`
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/v1/customers` | Business member | Create a customer |
+| GET | `/api/v1/customers` | Business member | List customers belonging to the active business |
+| GET | `/api/v1/customers/{customerId}` | Business member | Retrieve a customer by ID within the active business |
+
+### Create customer
+
+Example request:
+
+```http
+POST /api/v1/customers
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+Content-Type: application/json
+```
+
+```json
+{
+  "name": "Laura",
+  "surname": "García",
+  "email": "laura@example.com",
+  "phone": "600123456",
+  "address": "Barcelona",
+  "taxId": "12345678Z",
+  "notes": "Customer notes"
+}
+```
+
+A successful request returns `201 Created` with the created customer, including its ID, business ID and timestamps.
+
+### List customers
+
+```http
+GET /api/v1/customers
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+Returns the customers associated with the active business. If the business has no customers, the endpoint returns an empty array.
+
+### Retrieve a customer
+
+```http
+GET /api/v1/customers/1
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+The customer must belong to the active business. A customer belonging to another business is not exposed and returns `404 Not Found`.
+
+### Customer validation and isolation
+
+- Customer names are required.
+- Email addresses are validated when provided.
+- Field lengths are constrained through request validation.
+- Customer queries use both the customer ID and active business ID.
+- Cross-business customer access is prevented at service and repository level.
+
+## Error handling
+
+The API uses structured `ProblemDetail` responses for handled errors.
+
+| HTTP status | Error code | Description |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Request validation failed |
+| 401 | `INVALID_CREDENTIALS` | Invalid login credentials |
+| 404 | `RESOURCE_NOT_FOUND` | Requested resource does not exist or is not accessible within the active business |
+| 409 | `EMAIL_ALREADY_EXISTS` | Email address is already registered |
+
+Responses include a descriptive title, detail and application-specific error code.
+
+## Configuration
 
 The backend requires a Base64-encoded JWT secret of at least 32 bytes, provided through the `JWT_SECRET` environment variable.
 
@@ -201,7 +290,7 @@ Then, from the `backend` directory, configure `JWT_SECRET` and start the applica
 On Windows CMD, use:
 
 ```cmd
-.\mvnw.cmd spring-boot:run
+mvnw.cmd spring-boot:run
 ```
 
 The API is available at `http://localhost:8080`.
@@ -223,8 +312,14 @@ It currently includes:
 - Get Current User
 - Get My Businesses
 - Get Business
+- Customer management (`03 - Customers`):
+  - Create Customer
+  - Get Customers
+  - Get Customer By ID
 
 The Login request stores the returned JWT in the `accessToken` environment variable. Authenticated requests use this variable for Bearer authentication.
+
+The active business is selected using the `businessId` collection variable, sent through the `X-Business-Id` header.
 
 The environment example is located at:
 
@@ -233,8 +328,6 @@ backend/postman/environments/
 ```
 
 Use a local environment for actual credentials and tokens. Do not commit local secrets.
-
-
 
 ## Project structure
 
@@ -255,24 +348,31 @@ bizpulse/
 
 ## Project status
 
-
-## Project status
-
 The initial backend infrastructure, PostgreSQL integration, Flyway database migrations and JWT authentication flow are implemented.
 
 User registration, login, current-user retrieval and authenticated business listing are implemented and tested.
 
 Multi-business authorization and active business context are implemented, including:
+
 - Business membership validation.
 - Role-based access control (OWNER, ADMIN and EMPLOYEE).
 - Active business selection through the `X-Business-Id` HTTP header.
 - Protection against cross-business access.
 - Automated integration tests covering authentication, authorization and business isolation.
 
-The backend currently has 14 passing automated tests (0 failures).
+Customer management is implemented, including:
+
+- Customer creation.
+- Customer listing by active business.
+- Customer retrieval by ID.
+- Request validation.
+- Cross-business customer isolation.
+- Structured error responses.
+- Automated integration tests.
+
+The backend currently has **22 passing automated tests (0 failures, 0 errors)**.
 
 Frontend development and the remaining MVP modules are pending.
-
 
 ## Future development
 

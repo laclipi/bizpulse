@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bizpulse.business.Business;
 import com.bizpulse.business.dto.BusinessResponse;
 import com.bizpulse.business.repository.BusinessRepository;
+import com.bizpulse.common.exception.ResourceNotFoundException;
 
 @Service
 public class BusinessService {
@@ -20,7 +21,7 @@ public class BusinessService {
     @Transactional(readOnly = true)
     public BusinessResponse findById(Long businessId) {
         Business business = businessRepository.findById(businessId)
-                .orElseThrow(() -> new IllegalArgumentException("Business not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Business not found"));
 
         return new BusinessResponse(
                 business.getId(),

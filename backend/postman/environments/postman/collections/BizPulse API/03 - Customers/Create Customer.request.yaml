@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/customers"
+method: POST
+headers:
+  X-Business-Id: "{{businessId}}"
+body:
+  type: json
+  content: "{\r
+
+    \  \"name\": \"Cliente\",\r
+
+    \  \"surname\": \"Prueba\",\r
+
+    \  \"email\": \"cliente.test@example.com\",\r
+
+    \  \"phone\": \"000000000\",\r
+
+    \  \"address\": \"Dirección de prueba\",\r
+
+    \  \"taxId\": \"TEST-000\",\r
+
+    \  \"notes\": \"Cliente de prueba automatizada\"\r
+
+    }"
+order: 1000

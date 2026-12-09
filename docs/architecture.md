@@ -82,15 +82,11 @@ El backend comprobará la membresía del usuario y limitará todas las consultas
 
 Las restricciones de base de datos impedirán referencias entre registros de empresas diferentes.
 
-## 7. Selección de empresa
+La empresa activa se comunica al backend mediante el encabezado HTTP `X-Business-Id`.
 
-Flujo:
+El filtro de contexto empresarial comprueba que el usuario autenticado tiene una membresía válida en la empresa solicitada. Si no pertenece a ella, el acceso se rechaza.
 
-1. Inicio de sesión.
-2. Recuperación de las empresas del usuario.
-3. Selección de empresa.
-4. Acceso al panel correspondiente.
-5. Posibilidad de cambiar de empresa.
+El backend no confía únicamente en el identificador enviado por el frontend: todas las consultas empresariales deben quedar limitadas al contexto validado.
 
 ## 8. Gestión de módulos
 
@@ -112,16 +108,29 @@ Las funcionalidades futuras podrán mostrarse como «Próximamente», pero no es
 
 ## 10. API REST
 
-Prefijo: `/api/v1`.
+Prefijo general: `/api/v1`.
 
-Ejemplos:
+Los endpoints se organizan por recurso funcional.
 
-- `/api/v1/auth`
-- `/api/v1/me/businesses`
-- `/api/v1/businesses/{businessId}/customers`
-- `/api/v1/businesses/{businessId}/sales`
-- `/api/v1/businesses/{businessId}/expenses`
-- `/api/v1/businesses/{businessId}/dashboard`
+### Autenticación y usuarios
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `GET /api/v1/auth/me/businesses`
+
+### Clientes
+- `POST /api/v1/customers`
+- `GET /api/v1/customers`
+- `GET /api/v1/customers/{customerId}`
+
+### Funcionalidades previstas
+- Ventas: `/api/v1/sales`
+- Gastos: `/api/v1/expenses`
+- Dashboard: `/api/v1/dashboard`
+
+Las operaciones empresariales utilizan el encabezado `X-Business-Id` para identificar la empresa activa. El backend valida que el usuario autenticado pertenece a dicha empresa antes de permitir el acceso.
+
+Los endpoints de ventas, gastos y dashboard forman parte de la arquitectura prevista y se implementarán en sus respectivas fases.
 
 ## 11. Gestión de propietarios
 
@@ -135,12 +144,27 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 
 ## 12. Calidad
 
-Se incorporarán:
-- Pruebas unitarias.
-- Pruebas de integración.
-- Pruebas de autorización.
-- Pruebas de aislamiento entre empresas.
-- Validaciones de integridad de base de datos.
+### Implementado
+
+- Pruebas unitarias de servicios.
+- Pruebas de integración de autenticación y registro.
+- Pruebas de autorización mediante Spring Security y JWT.
+- Pruebas de aislamiento multiempresa.
+- Pruebas de validación de datos de entrada.
+- Pruebas de los endpoints de gestión de clientes.
+- Gestión centralizada de errores mediante `GlobalExceptionHandler`.
+
+### Estado actual
+
+- 22 pruebas automatizadas superadas.
+- 0 fallos.
+- 0 errores.
+
+### Pendiente de ampliar
+
+- Pruebas de integridad de base de datos para los módulos futuros.
+- Pruebas de ventas, gastos y dashboard cuando estén implementados.
+- Ampliación de las pruebas de concurrencia y autorización según evolucionen las funcionalidades.
 
 ## 13. Alcance del MVP
 

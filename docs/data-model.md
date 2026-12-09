@@ -95,21 +95,37 @@ Al crear una empresa se registrarán las entradas del catálogo de módulos. Ini
 
 ### CUSTOMER
 
-Clientes pertenecientes a una empresa.
+
+Clientes pertenecientes exclusivamente a una empresa.
 
 | Campo | Tipo | Restricciones |
 |---|---|---|
 | id | BIGINT | PK, IDENTITY |
 | business_id | BIGINT | FK, NOT NULL |
 | name | VARCHAR(150) | NOT NULL |
+| surname | VARCHAR(120) | NULL |
 | email | VARCHAR(255) | NULL |
 | phone | VARCHAR(30) | NULL |
-| created_at | TIMESTAMPTZ | NOT NULL |
+| address | VARCHAR(255) | NULL |
+| tax_id | VARCHAR(30) | NULL |
+| notes | TEXT | NULL |
+| created_at | TIMESTAMP | NOT NULL |
+| updated_at | TIMESTAMP | NOT NULL |
 
 Restricciones:
-- UNIQUE(id, business_id), necesaria para la clave foránea compuesta de SALE.
+- FK hacia BUSINESS mediante `business_id`.
+- UNIQUE(id, business_id), necesaria para la futura clave foránea compuesta de SALE.
+- ON DELETE RESTRICT para proteger los registros relacionados.
 
-No se compartirá información de clientes entre empresas.
+Comportamiento:
+- Cada cliente pertenece a una única empresa.
+- No se comparte información de clientes entre empresas.
+- Todas las consultas se filtran por el `business_id` activo.
+- La búsqueda de un cliente por ID también comprueba que pertenece a la empresa activa.
+- Los campos `surname`, `email`, `phone`, `address`, `tax_id` y `notes` son opcionales.
+- `created_at` registra la creación y `updated_at` la última actualización.
+
+**Estado:** Implementado. Creación, listado, consulta individual y aislamiento multiempresa están cubiertos por pruebas de integración.
 
 ### SALE
 
