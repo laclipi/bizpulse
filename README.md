@@ -22,7 +22,7 @@ The goal is to provide a clear, practical and extensible tool to help business o
 - Business selection and switching.
 - Role-based permissions.
 - Customer management.
-- Sales management.
+- Sales management, including sale cancellation.
 - Expense management.
 - Dashboard with KPIs, charts and date filters.
 
@@ -244,6 +244,109 @@ The customer must belong to the active business. A customer belonging to another
 - Customer queries use both the customer ID and active business ID.
 - Cross-business customer access is prevented at service and repository level.
 
+## Sales management
+
+BizPulse provides sales management through a business-scoped REST API.
+
+Each sale belongs to a business and can optionally be associated with a customer from the same business.
+
+A sale contains:
+
+- Optional customer association.
+- Sale amount.
+- Sale date.
+- Sale status.
+- Creation timestamp.
+
+All sales endpoints require authentication and an active business context.
+
+The active business is selected through the `X-Business-Id` header. Sales queries and operations are always scoped to the active business.
+
+### Sale endpoints
+
+Base path: `/api/v1/sales`
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/v1/sales` | Business member | Create a sale |
+| GET | `/api/v1/sales` | Business member | List sales belonging to the active business |
+| GET | `/api/v1/sales/{saleId}` | Business member | Retrieve a sale by ID within the active business |
+| PATCH | `/api/v1/sales/{saleId}/cancel` | Business member | Cancel a sale |
+
+### Create sale
+
+Example request:
+
+```http
+POST /api/v1/sales
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+Content-Type: application/json
+```
+
+```json
+{
+  "customerId": 1,
+  "amount": 150.50,
+  "saleDate": "2026-12-09"
+}
+```
+
+The `customerId` field is optional. A sale can be created without an associated customer.
+
+A successful request returns `201 Created` with the created sale, including its ID, customer information when available, amount, date and status.
+
+### List sales
+
+```http
+GET /api/v1/sales
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+Returns the sales associated with the active business.
+
+### Retrieve a sale
+
+```http
+GET /api/v1/sales/1
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+The sale must belong to the active business. A sale belonging to another business is not exposed and returns `404 Not Found`.
+
+### Cancel sale
+
+```http
+PATCH /api/v1/sales/1/cancel
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+The cancellation operation changes the sale status to `CANCELLED` without physically deleting the record.
+
+The available statuses are:
+
+- `COMPLETED`: sale registered and completed.
+- `CANCELLED`: sale cancelled.
+
+A successful cancellation returns `200 OK` with the updated sale.
+
+Cancelling an already cancelled sale leaves its status unchanged.
+
+### Sales validation and isolation
+
+- Sale amounts are required and must be greater than zero.
+- Sale dates are required.
+- Customer associations are optional.
+- If a customer is provided, they must belong to the active business.
+- Sales queries use both the sale ID and active business ID.
+- Cross-business sale access and cancellation are prevented at service and repository level.
+- Database constraints protect customer-business relationships.
+
+Only `COMPLETED` sales will count as revenue for future dashboard calculations.
+
 ## Error handling
 
 The API uses structured `ProblemDetail` responses for handled errors.
@@ -299,13 +402,9 @@ Flyway manages database migrations and Hibernate validates the resulting schema.
 
 ## API testing with Postman
 
-The native Postman collection is versioned under:
+The Postman collection is versioned through the project's Git synchronization workflow.
 
-```text
-backend/postman/collection/
-```
-
-It currently includes:
+The collection includes:
 
 - Register
 - Login
@@ -316,16 +415,15 @@ It currently includes:
   - Create Customer
   - Get Customers
   - Get Customer By ID
+- Sales management (`04 - Sales`):
+  - Create Sale
+  - Get Sales
+  - Get Sale By Id
+  - Cancel Sale
 
-The Login request stores the returned JWT in the `accessToken` environment variable. Authenticated requests use this variable for Bearer authentication.
+The Login request returns a JWT access token. Authenticated requests use the token in Bearer authentication.
 
-The active business is selected using the `businessId` collection variable, sent through the `X-Business-Id` header.
-
-The environment example is located at:
-
-```text
-backend/postman/environments/
-```
+The active business is selected using the `businessId` collection or environment variable, sent through the `X-Business-Id` header.
 
 Use a local environment for actual credentials and tokens. Do not commit local secrets.
 
@@ -336,8 +434,6 @@ bizpulse/
 ├── backend/
 │   ├── src/
 │   └── postman/
-│       ├── collection/
-│       └── environments/
 ├── frontend/
 ├── docs/
 │   ├── architecture.md
@@ -370,7 +466,18 @@ Customer management is implemented, including:
 - Structured error responses.
 - Automated integration tests.
 
-The backend currently has **22 passing automated tests (0 failures, 0 errors)**.
+Sales management is implemented, including:
+
+- Sale creation with or without an associated customer.
+- Sale listing by active business.
+- Sale retrieval by ID.
+- Sale cancellation without physical deletion.
+- Sale status management (`COMPLETED` and `CANCELLED`).
+- Request validation.
+- Cross-business sale and customer isolation.
+- Automated integration tests.
+
+The backend currently has **33 passing automated tests (0 failures, 0 errors)**.
 
 Frontend development and the remaining MVP modules are pending.
 

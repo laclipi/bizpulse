@@ -88,7 +88,7 @@ El filtro de contexto empresarial comprueba que el usuario autenticado tiene una
 
 El backend no confía únicamente en el identificador enviado por el frontend: todas las consultas empresariales deben quedar limitadas al contexto validado.
 
-## 8. Gestión de módulos
+## 7. Gestión de módulos
 
 El catálogo de módulos será común.
 
@@ -96,7 +96,7 @@ La entidad `BusinessModule` permitirá activar o desactivar módulos por empresa
 
 Las funcionalidades futuras podrán mostrarse como «Próximamente», pero no estarán activables hasta su implementación.
 
-## 9. Persistencia
+## 8. Persistencia
 
 - PostgreSQL.
 - Spring Data JPA.
@@ -106,7 +106,9 @@ Las funcionalidades futuras podrán mostrarse como «Próximamente», pero no es
 - `NUMERIC(12,2)` en PostgreSQL.
 - Claves primarias `BIGINT` autoincrementales y tipo `Long` en Java.
 
-## 10. API REST
+Las relaciones entre entidades empresariales utilizan restricciones de integridad referencial para evitar asociaciones entre registros de distintas empresas.
+
+## 9. API REST
 
 Prefijo general: `/api/v1`.
 
@@ -123,16 +125,29 @@ Los endpoints se organizan por recurso funcional.
 - `GET /api/v1/customers`
 - `GET /api/v1/customers/{customerId}`
 
+### Ventas
+- `POST /api/v1/sales` — Crear una venta.
+- `GET /api/v1/sales` — Listar las ventas de la empresa activa.
+- `GET /api/v1/sales/{saleId}` — Consultar una venta.
+- `PATCH /api/v1/sales/{saleId}/cancel` — Cancelar una venta.
+
+Las ventas pueden asociarse opcionalmente a un cliente de la misma empresa.
+
+Los estados iniciales contemplados son:
+- `COMPLETED`
+- `CANCELLED`
+
+La cancelación conserva el registro de la venta y modifica su estado, sin eliminar físicamente los datos.
+
 ### Funcionalidades previstas
-- Ventas: `/api/v1/sales`
 - Gastos: `/api/v1/expenses`
 - Dashboard: `/api/v1/dashboard`
 
 Las operaciones empresariales utilizan el encabezado `X-Business-Id` para identificar la empresa activa. El backend valida que el usuario autenticado pertenece a dicha empresa antes de permitir el acceso.
 
-Los endpoints de ventas, gastos y dashboard forman parte de la arquitectura prevista y se implementarán en sus respectivas fases.
+Los módulos de gastos y dashboard se implementarán en sus respectivas fases.
 
-## 11. Gestión de propietarios
+## 10. Gestión de propietarios
 
 Al crear una empresa, el usuario creador recibirá automáticamente el rol `OWNER`.
 
@@ -142,7 +157,7 @@ No se permitirá eliminar ni degradar al último propietario.
 
 Las operaciones de gestión de propietarios se protegerán mediante transacciones para evitar inconsistencias concurrentes.
 
-## 12. Calidad
+## 11. Calidad
 
 ### Implementado
 
@@ -152,21 +167,24 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Pruebas de aislamiento multiempresa.
 - Pruebas de validación de datos de entrada.
 - Pruebas de los endpoints de gestión de clientes.
+- Pruebas de creación, consulta y listado de ventas.
+- Pruebas de cancelación de ventas.
+- Pruebas de asociación de clientes y ventas dentro de la misma empresa.
 - Gestión centralizada de errores mediante `GlobalExceptionHandler`.
 
 ### Estado actual
 
-- 22 pruebas automatizadas superadas.
+- 33 pruebas automatizadas superadas.
 - 0 fallos.
 - 0 errores.
 
 ### Pendiente de ampliar
 
 - Pruebas de integridad de base de datos para los módulos futuros.
-- Pruebas de ventas, gastos y dashboard cuando estén implementados.
+- Pruebas de gastos y dashboard cuando estén implementados.
 - Ampliación de las pruebas de concurrencia y autorización según evolucionen las funcionalidades.
 
-## 13. Alcance del MVP
+## 12. Alcance del MVP
 
 Incluido:
 - Autenticación.
@@ -174,7 +192,7 @@ Incluido:
 - Roles.
 - Activación de módulos.
 - Clientes.
-- Ventas.
+- Ventas y cancelación de ventas.
 - Gastos.
 - Dashboard y filtros temporales.
 

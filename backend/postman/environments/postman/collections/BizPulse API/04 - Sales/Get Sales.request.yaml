@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/sales"
+method: GET
+headers:
+  X-Business-Id: "{{businessId}}"
+order: 2000
