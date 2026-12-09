@@ -1,8 +1,8 @@
 # BizPulse — Modelo de datos
 
-**Versión:** 1.0  
-**Estado:** Aprobado conceptualmente  
-**Base de datos:** PostgreSQL  
+**Versión:** 1.1  
+**Estado:** Implementación parcial del modelo  
+**Base de datos:** PostgreSQL 17  
 **Identificadores:** BIGINT autoincremental
 
 ## 1. Convenciones generales
@@ -189,9 +189,11 @@ Categorías iniciales:
 - TRANSPORT
 - OTHER
 
-No tendrá business_id porque será un catálogo común, sin información financiera de empresas.
+No tendrá `business_id` porque será un catálogo común, sin información financiera de empresas.
 
-Será de solo lectura para los usuarios del MVP.
+Será de solo lectura para los usuarios del MVP. Las categorías iniciales se insertan mediante la migración Flyway V1.
+
+**Estado:** Implementado. Entidad, repositorio, consulta del catálogo y pruebas de integración.
 
 ### EXPENSE
 
@@ -205,12 +207,28 @@ Gastos pertenecientes a una empresa.
 | description | VARCHAR(255) | NOT NULL |
 | amount | NUMERIC(12,2) | NOT NULL |
 | expense_date | DATE | NOT NULL |
-| created_at | TIMESTAMPTZ | NOT NULL |
+| created_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 
-Restricción:
+Restricciones:
 - CHECK(amount > 0).
+- FK hacia BUSINESS mediante `business_id`, ON DELETE RESTRICT.
+- FK hacia EXPENSE_CATEGORY mediante `category_id`, ON DELETE RESTRICT.
 
-Cada gasto pertenece exclusivamente a una empresa.
+Índices:
+- `idx_expenses_business`: consultas por empresa.
+- `idx_expenses_business_date`: consultas por empresa y fecha.
+- `idx_expenses_business_category`: consultas por empresa y categoría.
+
+Comportamiento:
+- Cada gasto pertenece exclusivamente a una empresa.
+- Cada gasto debe estar asociado a una categoría existente.
+- Las categorías son globales y compartidas.
+- Las consultas se filtran por el `business_id` activo.
+- La búsqueda de un gasto por ID comprueba también que pertenece a la empresa activa.
+- Los importes deben ser mayores que cero.
+- La descripción, categoría y fecha del gasto son obligatorias.
+
+**Estado:** Implementado. Creación, listado, consulta individual, validación e aislamiento multiempresa están cubiertos por pruebas de integración.
 
 ## 3. Diagrama entidad-relación
 
@@ -276,7 +294,7 @@ erDiagram
         varchar description
         numeric amount
         date expense_date
-        timestamptz created_at
+        timestamp created_at
     }
 
     EXPENSE_CATEGORY {
@@ -308,9 +326,11 @@ Todas las operaciones sobre datos empresariales deberán:
 1. Identificar al usuario autenticado.
 2. Comprobar que pertenece a la empresa solicitada.
 3. Validar que su rol permite la operación.
-4. Filtrar las consultas por business_id.
+4. Filtrar las consultas por `business_id`.
 
-No se confiará únicamente en el business_id recibido desde el frontend.
+No se confiará únicamente en el `business_id` recibido desde el frontend.
+
+Los módulos de clientes, ventas y gastos aplican este aislamiento mediante el contexto empresarial validado y consultas limitadas por el identificador de empresa.
 
 ### Integridad en PostgreSQL
 

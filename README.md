@@ -23,7 +23,7 @@ The goal is to provide a clear, practical and extensible tool to help business o
 - Role-based permissions.
 - Customer management.
 - Sales management, including sale cancellation.
-- Expense management.
+- Expense management with predefined categories.
 - Dashboard with KPIs, charts and date filters.
 
 ## Technology stack
@@ -347,6 +347,112 @@ Cancelling an already cancelled sale leaves its status unchanged.
 
 Only `COMPLETED` sales will count as revenue for future dashboard calculations.
 
+## Expense management
+
+BizPulse provides expense management through a business-scoped REST API.
+
+Each expense belongs to a business and must be associated with a predefined expense category.
+
+An expense contains:
+
+- Expense category.
+- Description.
+- Amount.
+- Expense date.
+- Creation timestamp.
+
+Expense categories are stored in a shared catalog and are available to all businesses. The catalog is initially populated through Flyway database migrations.
+
+All expense endpoints require authentication and an active business context.
+
+The active business is selected through the `X-Business-Id` header. Expense queries and operations are always scoped to the active business.
+
+### Expense endpoints
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/v1/expenses` | Business member | Create an expense |
+| GET | `/api/v1/expenses` | Business member | List expenses belonging to the active business |
+| GET | `/api/v1/expenses/{expenseId}` | Business member | Retrieve an expense by ID within the active business |
+| GET | `/api/v1/expense-categories` | Authenticated business member | Retrieve the shared expense category catalog |
+
+### Available expense categories
+
+The initial catalog contains six predefined categories:
+
+| Code | Name |
+|---|---|
+| `RENT` | Alquiler |
+| `SALARIES` | Salarios |
+| `SUPPLIES` | Suministros |
+| `MARKETING` | Marketing |
+| `TRANSPORT` | Transporte |
+| `OTHER` | Otros |
+
+Categories are global reference data and are not owned by individual businesses.
+
+### Create expense
+
+Example request:
+
+```http
+POST /api/v1/expenses
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+Content-Type: application/json
+```
+
+```json
+{
+  "categoryId": 1,
+  "description": "Alquiler del local",
+  "amount": 850.50,
+  "expenseDate": "2026-12-09"
+}
+```
+
+A successful request returns `201 Created` with the created expense, including its ID, category information, amount, date and creation timestamp.
+
+### List expenses
+
+```http
+GET /api/v1/expenses
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+Returns the expenses associated with the active business. If the business has no expenses, the endpoint returns an empty array.
+
+### Retrieve an expense
+
+```http
+GET /api/v1/expenses/1
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+The expense must belong to the active business. An expense belonging to another business is not exposed and returns `404 Not Found`.
+
+### Retrieve expense categories
+
+```http
+GET /api/v1/expense-categories
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+Returns the shared expense category catalog, ordered alphabetically by name.
+
+### Expense validation and isolation
+
+- Expense categories are required and must exist in the shared catalog.
+- Descriptions are required and cannot exceed 255 characters.
+- Expense amounts are required and must be greater than zero.
+- Expense dates are required.
+- Expense queries use both the expense ID and active business ID.
+- Cross-business expense access is prevented at service and repository level.
+- Database constraints enforce positive amounts and valid business and category relationships.
+
 ## Error handling
 
 The API uses structured `ProblemDetail` responses for handled errors.
@@ -420,6 +526,11 @@ The collection includes:
   - Get Sales
   - Get Sale By Id
   - Cancel Sale
+- Expense management (`05 - Expenses`):
+  - Create Expense
+  - Get Expense Categories
+  - Get Expenses
+  - Get Expense By Id
 
 The Login request returns a JWT access token. Authenticated requests use the token in Bearer authentication.
 
@@ -477,7 +588,17 @@ Sales management is implemented, including:
 - Cross-business sale and customer isolation.
 - Automated integration tests.
 
-The backend currently has **33 passing automated tests (0 failures, 0 errors)**.
+Expense management is implemented, including:
+
+- Expense creation using predefined categories.
+- Expense listing by active business.
+- Expense retrieval by ID.
+- Shared expense category catalog.
+- Positive amount and required field validation.
+- Cross-business expense isolation.
+- Automated integration tests.
+
+The backend currently has **54 passing automated tests (0 failures, 0 errors)**.
 
 Frontend development and the remaining MVP modules are pending.
 

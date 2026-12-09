@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/expenses"
+method: POST
+headers:
+  X-Business-Id: "{{businessId}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \  \"categoryId\": 1,\r
+
+    \  \"description\": \"Alquiler del local\",\r
+
+    \  \"amount\": 850.50,\r
+
+    \  \"expenseDate\": \"2026-12-09\"\r
+
+    }"
+order: 1000
