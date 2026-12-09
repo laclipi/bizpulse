@@ -64,4 +64,18 @@ public class GlobalExceptionHandler {
 
                 return ResponseEntity.badRequest().body(problem);
         }
+
+        @ExceptionHandler(ResourceNotFoundException.class)
+        public ResponseEntity<ProblemDetail> handleResourceNotFound(
+                        ResourceNotFoundException exception) {
+
+                ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                                HttpStatus.NOT_FOUND,
+                                exception.getMessage());
+
+                problem.setTitle("Resource not found");
+                problem.setProperty("code", "RESOURCE_NOT_FOUND");
+
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+        }
 }
