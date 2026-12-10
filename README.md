@@ -453,6 +453,70 @@ Returns the shared expense category catalog, ordered alphabetically by name.
 - Cross-business expense access is prevented at service and repository level.
 - Database constraints enforce positive amounts and valid business and category relationships.
 
+
+## Dashboard
+
+BizPulse provides a financial dashboard with aggregated business metrics and daily financial data.
+
+The dashboard is available through a business-scoped REST API. All financial calculations are restricted to the active business.
+
+### Dashboard endpoint
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/dashboard` | Business member | Retrieve dashboard metrics for the current month or a selected date range |
+
+### Date filters
+
+The endpoint accepts two optional query parameters:
+
+- `from`: Start date, using `YYYY-MM-DD`.
+- `to`: End date, using `YYYY-MM-DD`.
+
+If neither parameter is provided, the dashboard uses the current calendar month.
+
+Both dates must be provided when filtering by a custom period. The start date cannot be later than the end date.
+
+Example request:
+
+```http
+GET /api/v1/dashboard?from=2026-12-01&to=2026-12-31
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+### Dashboard metrics
+
+The summary includes:
+
+- `totalRevenue`: Sum of completed sales within the selected period.
+- `totalExpenses`: Sum of expenses within the selected period.
+- `netProfit`: Revenue minus expenses.
+- `averageTicket`: Average amount per completed sale.
+- `totalSales`: Number of completed sales within the selected period.
+- `totalCustomers`: Total customers belonging to the active business.
+
+Cancelled sales are excluded from revenue, sales count and average ticket calculations.
+
+### Daily financial data
+
+The response also includes a daily breakdown containing:
+
+- `date`
+- `revenue`
+- `expenses`
+- `profit`
+
+Every date in the selected period is included, even when no financial movements occurred on that day. Missing values are represented as `0.00`.
+
+### Dashboard calculations and isolation
+
+- Monetary calculations use `BigDecimal`.
+- Aggregations are performed through database queries.
+- Daily results are grouped by date and completed with missing calendar days in the service layer.
+- Dashboard data is calculated on demand and is not persisted.
+- Financial information is always scoped to the active business.
+- Customer count represents all customers belonging to the active business, independently of the selected date range.
+
 ## Error handling
 
 The API uses structured `ProblemDetail` responses for handled errors.
@@ -460,6 +524,7 @@ The API uses structured `ProblemDetail` responses for handled errors.
 | HTTP status | Error code | Description |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Request validation failed |
+| 400 | `INVALID_REQUEST` | Invalid dashboard date range or incomplete date filters |
 | 401 | `INVALID_CREDENTIALS` | Invalid login credentials |
 | 404 | `RESOURCE_NOT_FOUND` | Requested resource does not exist or is not accessible within the active business |
 | 409 | `EMAIL_ALREADY_EXISTS` | Email address is already registered |
@@ -531,6 +596,9 @@ The collection includes:
   - Get Expense Categories
   - Get Expenses
   - Get Expense By Id
+-  Dashboard (`06 - Dashboard`):
+  - Get Dashboard
+  - Get Dashboard By Date Range
 
 The Login request returns a JWT access token. Authenticated requests use the token in Bearer authentication.
 
@@ -598,7 +666,7 @@ Expense management is implemented, including:
 - Cross-business expense isolation.
 - Automated integration tests.
 
-The backend currently has **54 passing automated tests (0 failures, 0 errors)**.
+The backend currently has **50 passing automated tests (0 failures, 0 errors)**.
 
 Frontend development and the remaining MVP modules are pending.
 
