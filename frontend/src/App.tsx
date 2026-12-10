@@ -1,0 +1,45 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './features/auth/context/AuthContext'
+import AppLayout from './components/layout/AppLayout'
+import DashboardPage from './features/dashboard/pages/DashboardPage'
+import LoginPage from './features/auth/pages/LoginPage'
+
+function ProtectedRoutes() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <p className="text-sm text-ink/60">Cargando BizPulse...</p>
+      </div>
+    )
+  }
+
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+
+      <Route element={user ? <AppLayout /> : <Navigate to="/login" replace />}>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/customers" element={<div>Customers</div>} />
+        <Route path="/sales" element={<div>Sales</div>} />
+        <Route path="/expenses" element={<div>Expenses</div>} />
+        <Route path="/settings" element={<div>Settings</div>} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <ProtectedRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
+
+export default App
