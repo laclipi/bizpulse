@@ -187,10 +187,29 @@ Las consultas y operaciones sobre gastos se limitan a la empresa activa. Los reg
 El catálogo de categorías es compartido y de solo lectura desde la API actual.
 
 ### Dashboard
-- `/api/v1/dashboard` — Funcionalidad prevista.
 
-Las operaciones empresariales utilizan el encabezado `X-Business-Id` para identificar la empresa activa. El backend valida que el usuario autenticado pertenece a dicha empresa antes de permitir el acceso.
+- `GET /api/v1/dashboard` — Consultar los indicadores financieros de la empresa activa.
 
+El endpoint admite los parámetros opcionales `from` y `to`, con formato `YYYY-MM-DD`, para consultar un periodo personalizado.
+
+Si no se especifica ningún parámetro, se utiliza el mes natural actual. Para consultar un periodo personalizado deben proporcionarse ambas fechas y la fecha inicial no puede ser posterior a la final.
+
+El dashboard proporciona los siguientes indicadores:
+
+- Ingresos totales procedentes de ventas completadas.
+- Gastos totales.
+- Beneficio neto (ingresos menos gastos).
+- Ticket medio.
+- Número de ventas completadas.
+- Número total de clientes de la empresa.
+
+También devuelve una serie temporal diaria con ingresos, gastos y beneficio. Incluye todos los días del periodo, incluso aquellos sin movimientos.
+
+Los cálculos financieros utilizan `BigDecimal` y se realizan mediante consultas agregadas a la base de datos. Los resultados no se almacenan: se calculan bajo demanda.
+
+Las ventas canceladas quedan excluidas de los indicadores financieros. El número total de clientes corresponde a toda la empresa, independientemente del periodo seleccionado.
+
+Toda la información financiera queda limitada a la empresa activa mediante el contexto empresarial validado.
 ## 10. Gestión de propietarios
 
 Al crear una empresa, el usuario creador recibirá automáticamente el rol `OWNER`.
@@ -219,17 +238,19 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Pruebas de validación de importes y categorías.
 - Pruebas de aislamiento multiempresa para gastos.
 - Gestión centralizada de errores mediante `GlobalExceptionHandler`.
+- Pruebas de integración del endpoint de dashboard.
+- Pruebas de cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
+- Pruebas de aislamiento multiempresa y validación de parámetros temporales del dashboard.
 
 ### Estado actual
 
-- **54 pruebas automatizadas superadas.**
+- **50 pruebas automatizadas superadas.**
 - **0 fallos.**
 - **0 errores.**
 
 ### Pendiente de ampliar
 
 - Pruebas de integridad de base de datos para los módulos futuros.
-- Pruebas del dashboard cuando esté implementado.
 - Ampliación de las pruebas de concurrencia y autorización según evolucionen las funcionalidades.
 
 ## 12. Alcance del MVP

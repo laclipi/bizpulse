@@ -1,4 +1,3 @@
-
 package com.bizpulse.customer.repository;
 
 import java.util.List;
@@ -14,4 +13,5 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     Optional<Customer> findByIdAndBusinessId(Long id, Long businessId);
 
+    long countByBusinessId(Long businessId);
 }
