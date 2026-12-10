@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 1.1  
+**Versión:** 1.2
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -25,7 +25,10 @@ BizPulse es una plataforma SaaS modular para pequeños negocios. Permite gestion
 - TypeScript
 - Vite
 - Tailwind CSS
+- React Router
+- Axios
 - Recharts
+- Lucide React
 
 ### Infraestructura
 - Docker
@@ -34,7 +37,7 @@ BizPulse es una plataforma SaaS modular para pequeños negocios. Permite gestion
 
 ## 3. Arquitectura
 
-Se utilizará un monolito modular con backend y frontend separados dentro de un monorepo.
+Se utiliza un monolito modular con backend y frontend separados dentro de un monorepo.
 
 ```text
 bizpulse/
@@ -44,6 +47,8 @@ bizpulse/
 ├── docker-compose.yml
 └── README.md
 ```
+
+El backend expone una API REST versionada bajo `/api/v1`. El frontend consume esta API mediante Axios y presenta las funcionalidades disponibles según la sesión y el contexto empresarial activo.
 
 ## 4. Organización del backend
 
@@ -62,21 +67,89 @@ Paquetes organizados por funcionalidad:
 
 Cada módulo agrupa sus propias entidades, repositorios, servicios, DTOs y controladores cuando corresponde.
 
-## 5. Seguridad
+## 5. Organización del frontend
+
+El frontend sigue una organización por funcionalidades, separando las responsabilidades compartidas de los módulos de negocio.
+
+Estructura principal:
+
+```text
+frontend/src/
+├── components/
+│   ├── layout/
+│   └── ui/
+├── features/
+│   ├── auth/
+│   │   ├── context/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   └── dashboard/
+│       ├── hooks/
+│       ├── pages/
+│       ├── services/
+│       └── types/
+├── lib/
+├── App.tsx
+└── main.tsx
+```
+
+Responsabilidades principales:
+
+- `components`: componentes visuales y estructura compartida de la aplicación.
+- `features`: funcionalidades organizadas por dominio.
+- `lib`: configuración e infraestructura compartida del cliente.
+- `App.tsx`: configuración de rutas y proveedores globales.
+
+Los servicios encapsulan las llamadas HTTP, los tipos TypeScript representan los contratos de la API y los hooks gestionan la obtención y el estado de los datos.
+
+## 6. Seguridad y autenticación
+
+### Backend
 
 - Spring Security y JWT.
 - Contraseñas almacenadas mediante hash seguro.
 - Roles asociados a cada membresía empresarial.
 - Validación de permisos en el backend.
+- API sin estado de sesión mediante `SessionCreationPolicy.STATELESS`.
 
 Roles iniciales:
 - OWNER
 - ADMIN
 - EMPLOYEE
 
-## 6. Arquitectura multiempresa
+### Frontend
 
-Se utilizará PostgreSQL con una base de datos y un esquema compartidos.
+La autenticación se centraliza mediante `AuthContext`, que proporciona el estado de sesión al conjunto de la aplicación.
+
+Responsabilidades:
+
+- Ejecutar el inicio de sesión.
+- Recuperar los datos del usuario autenticado.
+- Consultar las empresas asociadas al usuario.
+- Mantener la empresa activa.
+- Restaurar la sesión al recargar la aplicación.
+- Gestionar el cierre de sesión.
+
+El access token JWT se almacena en `localStorage` y se incorpora automáticamente a las peticiones HTTP mediante un interceptor de Axios:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+El identificador de la empresa activa se almacena mediante `activeBusinessId` y se envía en las peticiones empresariales:
+
+```http
+X-Business-Id: <businessId>
+```
+
+Las rutas privadas se protegen mediante la comprobación del estado de autenticación. Los usuarios sin sesión son redirigidos a `/login`.
+
+La autenticación y la autorización definitivas siempre se validan en el backend. La protección de rutas del frontend no sustituye los controles de seguridad de la API.
+
+## 7. Arquitectura multiempresa
+
+Se utiliza PostgreSQL con una base de datos y un esquema compartidos.
 
 Cada registro empresarial tendrá un `business_id`.
 
@@ -90,9 +163,9 @@ El filtro de contexto empresarial comprueba que el usuario autenticado tiene una
 
 El backend no confía únicamente en el identificador enviado por el frontend: todas las consultas empresariales deben quedar limitadas al contexto validado.
 
-Los módulos de clientes, ventas y gastos aplican este aislamiento mediante consultas limitadas por el identificador de la empresa activa.
+Los módulos de clientes, ventas, gastos y dashboard aplican este aislamiento mediante consultas limitadas por el identificador de la empresa activa.
 
-## 7. Gestión de módulos
+## 8. Gestión de módulos
 
 El catálogo de módulos será común.
 
@@ -100,7 +173,7 @@ La entidad `BusinessModule` permitirá activar o desactivar módulos por empresa
 
 Las funcionalidades futuras podrán mostrarse como «Próximamente», pero no estarán activables hasta su implementación.
 
-## 8. Persistencia
+## 9. Persistencia
 
 - PostgreSQL 17.
 - Spring Data JPA.
@@ -141,7 +214,7 @@ Cada registro contiene:
 
 La base de datos exige importes positivos y mantiene las relaciones con empresas y categorías mediante claves foráneas.
 
-## 9. API REST
+## 10. API REST
 
 Prefijo general: `/api/v1`.
 
@@ -152,6 +225,8 @@ Los endpoints se organizan por recurso funcional.
 - `POST /api/v1/auth/login`
 - `GET /api/v1/auth/me`
 - `GET /api/v1/auth/me/businesses`
+
+Los endpoints de registro e inicio de sesión son públicos. Los endpoints de información del usuario requieren autenticación JWT.
 
 ### Clientes
 - `POST /api/v1/customers` — Crear un cliente.
@@ -205,12 +280,70 @@ El dashboard proporciona los siguientes indicadores:
 
 También devuelve una serie temporal diaria con ingresos, gastos y beneficio. Incluye todos los días del periodo, incluso aquellos sin movimientos.
 
+La respuesta organiza la información en tres bloques:
+
+- `from`: fecha inicial del periodo.
+- `to`: fecha final del periodo.
+- `summary`: objeto con los indicadores agregados.
+- `dailyData`: colección con los datos financieros diarios.
+
 Los cálculos financieros utilizan `BigDecimal` y se realizan mediante consultas agregadas a la base de datos. Los resultados no se almacenan: se calculan bajo demanda.
 
 Las ventas canceladas quedan excluidas de los indicadores financieros. El número total de clientes corresponde a toda la empresa, independientemente del periodo seleccionado.
 
 Toda la información financiera queda limitada a la empresa activa mediante el contexto empresarial validado.
-## 10. Gestión de propietarios
+
+## 11. Comunicación frontend-backend
+
+El frontend utiliza Axios como cliente HTTP centralizado.
+
+La configuración compartida se encuentra en `src/lib/api.ts` y contempla:
+
+- URL base configurable mediante `VITE_API_URL`.
+- Tiempo de espera de las peticiones.
+- Envío automático del JWT.
+- Envío de `X-Business-Id` en las peticiones empresariales.
+- Exclusión de los endpoints de autenticación del encabezado empresarial.
+
+### Configuración CORS
+
+El backend permite las peticiones del entorno de desarrollo frontend desde:
+
+`http://localhost:5173`
+
+Se habilitan los métodos HTTP:
+
+- GET
+- POST
+- PUT
+- PATCH
+- DELETE
+- OPTIONS
+
+Y los encabezados:
+
+- Authorization
+- Content-Type
+- X-Business-Id
+
+La configuración CORS se aplica a `/api/**`. Las peticiones OPTIONS se permiten para facilitar las solicitudes preflight del navegador.
+
+La configuración actual está orientada al entorno de desarrollo. Los orígenes permitidos deberán adaptarse al entorno de despliegue.
+
+## 12. Gestión del dashboard en frontend
+
+El módulo `features/dashboard` separa las responsabilidades:
+
+- `dashboardService.ts`: comunicación con el endpoint del dashboard.
+- `dashboard.types.ts`: contratos TypeScript de la respuesta.
+- `useDashboard.ts`: carga y gestión del estado de los datos.
+- `DashboardPage.tsx`: presentación de los indicadores y gráficos.
+
+La página consume la respuesta del backend respetando su estructura anidada: los indicadores se obtienen de `summary` y la serie temporal de `dailyData`.
+
+La visualización utiliza Recharts.
+
+## 13. Gestión de propietarios
 
 Al crear una empresa, el usuario creador recibirá automáticamente el rol `OWNER`.
 
@@ -220,9 +353,9 @@ No se permitirá eliminar ni degradar al último propietario.
 
 Las operaciones de gestión de propietarios se protegerán mediante transacciones para evitar inconsistencias concurrentes.
 
-## 11. Calidad
+## 14. Calidad
 
-### Implementado
+### Backend — Implementado
 
 - Pruebas unitarias de servicios.
 - Pruebas de integración de autenticación y registro.
@@ -242,18 +375,31 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Pruebas de cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
 - Pruebas de aislamiento multiempresa y validación de parámetros temporales del dashboard.
 
-### Estado actual
+**Estado de la suite backend:**
+- 50 pruebas automatizadas superadas.
+- 0 fallos.
+- 0 errores.
 
-- **50 pruebas automatizadas superadas.**
-- **0 fallos.**
-- **0 errores.**
+### Frontend — Implementado
+
+- Build de producción con TypeScript y Vite.
+- Integración del flujo de inicio de sesión.
+- Gestión global de sesión y restauración de autenticación.
+- Protección de rutas privadas.
+- Integración con los endpoints de usuario y empresas.
+- Comunicación autenticada con el backend.
+- Integración del dashboard con datos reales.
+
+**Validación realizada:** build de producción satisfactorio y acceso funcional al dashboard después del inicio de sesión.
 
 ### Pendiente de ampliar
 
+- Pruebas unitarias y de integración del frontend.
+- Pruebas de interacción de autenticación y navegación.
 - Pruebas de integridad de base de datos para los módulos futuros.
 - Ampliación de las pruebas de concurrencia y autorización según evolucionen las funcionalidades.
 
-## 12. Alcance del MVP
+## 15. Alcance del MVP
 
 Incluido:
 - Autenticación.
@@ -264,6 +410,9 @@ Incluido:
 - Ventas y cancelación de ventas.
 - Gastos y categorías predefinidas.
 - Dashboard y filtros temporales.
+- Inicio de sesión en frontend.
+- Rutas protegidas.
+- Dashboard frontend conectado a datos reales.
 
 Fuera del MVP:
 - Inventario.

@@ -25,6 +25,8 @@ The goal is to provide a clear, practical and extensible tool to help business o
 - Sales management, including sale cancellation.
 - Expense management with predefined categories.
 - Dashboard with KPIs, charts and date filters.
+- Frontend authentication and protected routes.
+- Dashboard connected to real backend data.
 
 ## Technology stack
 
@@ -43,15 +45,21 @@ The goal is to provide a clear, practical and extensible tool to help business o
 - TypeScript
 - Vite
 - Tailwind CSS
+- React Router
+- Axios
 - Recharts
+- Lucide React
 
 ### Infrastructure
 - Docker
 - Docker Compose
+- Git and GitHub
 
 ## Architecture
 
 BizPulse follows a **modular monolith architecture** within a monorepo.
+
+The backend exposes a versioned REST API. The frontend consumes this API through a centralized Axios client.
 
 The application uses a shared PostgreSQL database with business-level data isolation. Each user can belong to multiple businesses, with a specific role in each one.
 
@@ -59,6 +67,71 @@ See the project documentation:
 
 - [Architecture](docs/architecture.md)
 - [Data model](docs/data-model.md)
+
+## Frontend
+
+The frontend is organized by features, separating shared UI components, application layout and business functionality.
+
+Main structure:
+
+```text
+frontend/src/
+├── components/
+│   ├── layout/
+│   └── ui/
+├── features/
+│   ├── auth/
+│   │   ├── context/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   └── dashboard/
+│       ├── hooks/
+│       ├── pages/
+│       ├── services/
+│       └── types/
+├── lib/
+├── App.tsx
+└── main.tsx
+```
+
+### Authentication
+
+The frontend provides a login flow backed by the Spring Security JWT authentication system.
+
+- Session state is managed centrally through `AuthContext`.
+- The authenticated user's information and business memberships are loaded from the API.
+- The active business is maintained through `activeBusinessId`.
+- The JWT is stored in `localStorage` and attached to API requests through an Axios interceptor.
+- Private routes redirect unauthenticated users to `/login`.
+- Session restoration is performed when the application starts.
+
+### API communication
+
+The Axios client is configured in `frontend/src/lib/api.ts`.
+
+It automatically sends:
+
+```http
+Authorization: Bearer <accessToken>
+X-Business-Id: <businessId>
+```
+
+The business header is omitted from authentication endpoints.
+
+The frontend API URL can be configured through `VITE_API_URL`.
+
+### Dashboard
+
+The dashboard consumes `GET /api/v1/dashboard` and displays real business data.
+
+The response contains:
+
+- `from` and `to`: selected date range.
+- `summary`: aggregated financial indicators and customer count.
+- `dailyData`: daily revenue, expenses and profit.
+
+The frontend uses Recharts for financial data visualization.
 
 ## Authentication
 
@@ -345,7 +418,7 @@ Cancelling an already cancelled sale leaves its status unchanged.
 - Cross-business sale access and cancellation are prevented at service and repository level.
 - Database constraints protect customer-business relationships.
 
-Only `COMPLETED` sales will count as revenue for future dashboard calculations.
+Only `COMPLETED` sales count as revenue for dashboard calculations.
 
 ## Expense management
 
@@ -453,7 +526,6 @@ Returns the shared expense category catalog, ordered alphabetically by name.
 - Cross-business expense access is prevented at service and repository level.
 - Database constraints enforce positive amounts and valid business and category relationships.
 
-
 ## Dashboard
 
 BizPulse provides a financial dashboard with aggregated business metrics and daily financial data.
@@ -484,9 +556,10 @@ GET /api/v1/dashboard?from=2026-12-01&to=2026-12-31
 Authorization: Bearer <accessToken>
 X-Business-Id: 9
 ```
+
 ### Dashboard metrics
 
-The summary includes:
+The `summary` object includes:
 
 - `totalRevenue`: Sum of completed sales within the selected period.
 - `totalExpenses`: Sum of expenses within the selected period.
@@ -499,7 +572,7 @@ Cancelled sales are excluded from revenue, sales count and average ticket calcul
 
 ### Daily financial data
 
-The response also includes a daily breakdown containing:
+The `dailyData` collection contains a daily breakdown with:
 
 - `date`
 - `revenue`
@@ -507,6 +580,35 @@ The response also includes a daily breakdown containing:
 - `profit`
 
 Every date in the selected period is included, even when no financial movements occurred on that day. Missing values are represented as `0.00`.
+
+### Dashboard response structure
+
+The response contains the selected date range, an aggregated summary and the daily financial series.
+
+```json
+{
+  "from": "2026-12-01",
+  "to": "2026-12-31",
+  "summary": {
+    "totalRevenue": 0,
+    "totalExpenses": 850.50,
+    "netProfit": -850.50,
+    "averageTicket": 0,
+    "totalSales": 0,
+    "totalCustomers": 1
+  },
+  "dailyData": [
+    {
+      "date": "2026-12-09",
+      "revenue": 0,
+      "expenses": 850.50,
+      "profit": -850.50
+    }
+  ]
+}
+```
+
+The example illustrates the response structure and sample values, not a fixed dataset.
 
 ### Dashboard calculations and isolation
 
@@ -544,24 +646,29 @@ Optional configuration:
 | `DB_URL` | `jdbc:postgresql://localhost:5433/bizpulse` | Database connection URL |
 | `DB_USERNAME` | `bizpulse` | Database username |
 | `DB_PASSWORD` | `bizpulse_dev` | Database password |
+| `VITE_API_URL` | `http://localhost:8080/api/v1` | Frontend API base URL |
 
 **Security:** Never commit real secrets, passwords or access tokens to the repository. Use environment variables for sensitive configuration.
 
-## Running the backend
+## Running the application
 
-Start PostgreSQL from the project root:
+### 1. Start PostgreSQL
+
+From the project root:
 
 ```bash
 docker compose up -d
 ```
 
-Then, from the `backend` directory, configure `JWT_SECRET` and start the application:
+### 2. Start the backend
+
+From the `backend` directory, configure `JWT_SECRET` and start the application:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-On Windows CMD, use:
+On Windows CMD:
 
 ```cmd
 mvnw.cmd spring-boot:run
@@ -570,6 +677,42 @@ mvnw.cmd spring-boot:run
 The API is available at `http://localhost:8080`.
 
 Flyway manages database migrations and Hibernate validates the resulting schema.
+
+### 3. Start the frontend
+
+From the `frontend` directory:
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+The frontend is available at `http://localhost:5173`.
+
+The development environment uses:
+
+```env
+VITE_API_URL=http://localhost:8080/api/v1
+```
+
+To generate a production build:
+
+```bash
+npm run build
+```
+
+### CORS
+
+The backend allows development requests from `http://localhost:5173`, including the Authorization and X-Business-Id headers.
+
+For deployment, configure the allowed frontend origins according to the target environment.
 
 ## API testing with Postman
 
@@ -596,7 +739,7 @@ The collection includes:
   - Get Expense Categories
   - Get Expenses
   - Get Expense By Id
--  Dashboard (`06 - Dashboard`):
+- Dashboard (`06 - Dashboard`):
   - Get Dashboard
   - Get Dashboard By Date Range
 
@@ -614,6 +757,8 @@ bizpulse/
 │   ├── src/
 │   └── postman/
 ├── frontend/
+│   ├── src/
+│   └── package.json
 ├── docs/
 │   ├── architecture.md
 │   └── data-model.md
@@ -622,6 +767,8 @@ bizpulse/
 ```
 
 ## Project status
+
+### Backend
 
 The initial backend infrastructure, PostgreSQL integration, Flyway database migrations and JWT authentication flow are implemented.
 
@@ -666,9 +813,44 @@ Expense management is implemented, including:
 - Cross-business expense isolation.
 - Automated integration tests.
 
-The backend currently has **50 passing automated tests (0 failures, 0 errors)**.
+The financial dashboard is implemented, including:
 
-Frontend development and the remaining MVP modules are pending.
+- Aggregated revenue, expenses and net profit.
+- Average ticket and completed sales count.
+- Customer count.
+- Daily financial breakdown.
+- Custom date-range filtering.
+- Multi-business data isolation.
+- Automated integration tests.
+
+**Backend test status: 50 automated tests passed, 0 failures and 0 errors.**
+
+### Frontend
+
+The frontend foundation and backend integration are implemented, including:
+
+- React and TypeScript application setup.
+- Shared UI components and application layout.
+- Login page.
+- Centralized authentication state through `AuthContext`.
+- JWT-based API communication.
+- User and business membership retrieval.
+- Active business selection.
+- Session restoration.
+- Protected application routes.
+- Dashboard integration with real backend data.
+- Financial metrics and chart visualization.
+
+**Frontend validation:** production build completed successfully using `npm run build`.
+
+### Remaining MVP development
+
+- Customer management screens.
+- Sales management screens.
+- Expense management screens.
+- Business settings and business switching UI.
+- Frontend unit and integration tests.
+- Further end-to-end validation.
 
 ## Future development
 
