@@ -1,38 +1,60 @@
 import { Wallet, Receipt, ShoppingBag, Users, ChartNoAxesCombined, Sparkles } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Card from '../../../components/ui/Card'
+import { useDashboard } from '../hooks/useDashboard'
 
-const metrics = [
-  {
-    label: 'Total revenue',
-    value: '—',
-    description: 'Completed sales',
-    icon: Wallet,
-    accent: 'bg-teal/10 text-teal',
-  },
-  {
-    label: 'Total expenses',
-    value: '—',
-    description: 'Recorded expenses',
-    icon: Receipt,
-    accent: 'bg-amber/15 text-ink',
-  },
-  {
-    label: 'Net profit',
-    value: '—',
-    description: 'Revenue minus expenses',
-    icon: ChartNoAxesCombined,
-    accent: 'bg-coral/10 text-coral',
-  },
-  {
-    label: 'Customers',
-    value: '—',
-    description: 'Registered customers',
-    icon: Users,
-    accent: 'bg-ink/5 text-ink',
-  },
-]
+const currencyFormatter = new Intl.NumberFormat('es-ES', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 2,
+})
+
+const formatCurrency = (value: number | undefined) =>
+  value === undefined ? '—' : currencyFormatter.format(value)
+
+const formatDate = (date: string) =>
+  new Intl.DateTimeFormat('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+  }).format(new Date(`${date}T00:00:00`))
 
 function DashboardPage() {
+  const { data, loading, error } = useDashboard()
+
+  const metrics = [
+    {
+      label: 'Total revenue',
+      value: formatCurrency(data?.summary.totalRevenue),
+      description: 'Completed sales',
+      icon: Wallet,
+      accent: 'bg-teal/10 text-teal',
+    },
+    {
+      label: 'Total expenses',
+      value: formatCurrency(data?.summary.totalExpenses),
+      description: 'Recorded expenses',
+      icon: Receipt,
+      accent: 'bg-amber/15 text-ink',
+    },
+    {
+      label: 'Net profit',
+      value: formatCurrency(data?.summary.netProfit),
+      description: 'Revenue minus expenses',
+      icon: ChartNoAxesCombined,
+      accent: 'bg-coral/10 text-coral',
+    },
+    {
+      label: 'Customers',
+      value: data?.summary.totalCustomers.toLocaleString('es-ES') ?? '—',
+      description: 'Registered customers',
+      icon: Users,
+      accent: 'bg-ink/5 text-ink',
+    },
+  ]
+
+  const period =
+    data?.from && data?.to ? `${formatDate(data.from)} – ${formatDate(data.to)}` : 'Current period'
+
   return (
     <div className="mx-auto max-w-[1500px] space-y-8">
       {/* Welcome section */}
@@ -58,9 +80,19 @@ function DashboardPage() {
 
         <div className="relative mt-8 flex items-center gap-2 text-sm font-medium text-white/70">
           <span className="h-2 w-2 rounded-full bg-teal" />
-          Your workspace is ready
+          {loading ? 'Loading your business data...' : 'Your workspace is ready'}
         </div>
       </section>
+
+      {/* Error state */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-coral/20 bg-coral/5 px-5 py-4 text-sm text-coral"
+        >
+          {error}
+        </div>
+      )}
 
       {/* KPI section */}
       <section>
@@ -73,7 +105,7 @@ function DashboardPage() {
               Business overview
             </h3>
           </div>
-          <span className="text-xs text-ink/45">Current period</span>
+          <span className="text-xs text-ink/45">{period}</span>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -86,7 +118,9 @@ function DashboardPage() {
                 </div>
               </div>
 
-              <p className="mt-5 text-3xl font-semibold tracking-tight text-ink">{value}</p>
+              <p className="mt-5 text-3xl font-semibold tracking-tight text-ink">
+                {loading ? '...' : value}
+              </p>
 
               <p className="mt-2 text-xs text-ink/45">{description}</p>
             </Card>
@@ -113,15 +147,69 @@ function DashboardPage() {
             </div>
           </div>
 
-          <div className="flex min-h-[190px] flex-col items-center justify-center text-center">
-            <div className="mb-3 rounded-2xl bg-canvas p-4 text-ink/35">
-              <ChartNoAxesCombined size={28} strokeWidth={1.5} />
-            </div>
-            <p className="text-sm font-medium text-ink">Your financial overview will appear here</p>
-            <p className="mt-1 max-w-xs text-xs leading-5 text-ink/45">
-              Once your business activity is connected, you will see your revenue and expenses
-              visualised here.
-            </p>
+          <div className="mt-6 min-h-[220px]">
+            {loading ? (
+              <div className="flex h-[220px] items-center justify-center text-sm text-ink/45">
+                Loading financial data...
+              </div>
+            ) : error ? (
+              <div className="flex h-[220px] items-center justify-center text-sm text-ink/45">
+                Financial data is temporarily unavailable.
+              </div>
+            ) : data?.dailyData.length ? (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={data.dailyData} barGap={4}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#172B3A15" />
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={formatDate}
+                    tick={{ fontSize: 11, fill: '#172B3A80' }}
+                    axisLine={false}
+                    tickLine={false}
+                    minTickGap={24}
+                  />
+                  <YAxis
+                    tickFormatter={(value) => `${value} €`}
+                    tick={{ fontSize: 11, fill: '#172B3A80' }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={65}
+                  />
+                  <Tooltip
+                    formatter={(value) => formatCurrency(Number(value ?? 0))}
+                    labelFormatter={(label) => formatDate(String(label))}
+                    contentStyle={{
+                      borderRadius: '12px',
+                      border: '1px solid #172B3A15',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="revenue" name="Revenue" fill="#159D91" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expenses" name="Expenses" fill="#E5A94D" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-[220px] flex-col items-center justify-center text-center">
+                <div className="mb-3 rounded-2xl bg-canvas p-4 text-ink/35">
+                  <ChartNoAxesCombined size={28} strokeWidth={1.5} />
+                </div>
+                <p className="text-sm font-medium text-ink">No financial data yet</p>
+                <p className="mt-1 max-w-xs text-xs leading-5 text-ink/45">
+                  Your revenue and expenses will appear here as your business activity grows.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-5 text-xs text-ink/55">
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-sm bg-teal" />
+              Revenue
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-sm bg-amber" />
+              Expenses
+            </span>
           </div>
         </Card>
 
@@ -136,9 +224,9 @@ function DashboardPage() {
             <div className="mb-3 rounded-2xl bg-canvas p-4 text-ink/35">
               <ShoppingBag size={26} strokeWidth={1.5} />
             </div>
-            <p className="text-sm font-medium text-ink">Nothing to show yet</p>
+            <p className="text-sm font-medium text-ink">Activity feed coming soon</p>
             <p className="mt-1 max-w-xs text-xs leading-5 text-ink/45">
-              Your latest sales and business updates will appear here.
+              Recent sales and business updates will appear here once we connect the activity feed.
             </p>
           </div>
         </Card>

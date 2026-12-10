@@ -1,29 +1,43 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './features/auth/context/AuthContext'
 import AppLayout from './components/layout/AppLayout'
 import DashboardPage from './features/dashboard/pages/DashboardPage'
+import LoginPage from './features/auth/pages/LoginPage'
 
-function PlaceholderPage({ title }: { title: string }) {
+function ProtectedRoutes() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <p className="text-sm text-ink/60">Cargando BizPulse...</p>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium text-teal">WORKSPACE</p>
-      <h2 className="text-2xl font-semibold text-ink">{title}</h2>
-      <p className="text-sm text-ink/55">This section is being prepared.</p>
-    </div>
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+
+      <Route element={user ? <AppLayout /> : <Navigate to="/login" replace />}>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/customers" element={<div>Customers</div>} />
+        <Route path="/sales" element={<div>Sales</div>} />
+        <Route path="/expenses" element={<div>Expenses</div>} />
+        <Route path="/settings" element={<div>Settings</div>} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/customers" element={<PlaceholderPage title="Customers" />} />
-          <Route path="/sales" element={<PlaceholderPage title="Sales" />} />
-          <Route path="/expenses" element={<PlaceholderPage title="Expenses" />} />
-          <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
-        </Route>
-      </Routes>
+      <AuthProvider>
+        <ProtectedRoutes />
+      </AuthProvider>
     </BrowserRouter>
   )
 }
