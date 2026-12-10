@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 1.2
+**Versión:** 1.3
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -84,7 +84,12 @@ frontend/src/
 │   │   ├── pages/
 │   │   ├── services/
 │   │   └── types/
-│   └── dashboard/
+│   ├── dashboard/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   └── customers/
 │       ├── hooks/
 │       ├── pages/
 │       ├── services/
@@ -102,6 +107,26 @@ Responsabilidades principales:
 - `App.tsx`: configuración de rutas y proveedores globales.
 
 Los servicios encapsulan las llamadas HTTP, los tipos TypeScript representan los contratos de la API y los hooks gestionan la obtención y el estado de los datos.
+
+### Módulo de clientes
+
+El módulo `features/customers` implementa la gestión inicial de clientes desde el frontend.
+
+Sus responsabilidades se distribuyen entre:
+
+- `customer.types.ts`: contratos TypeScript para clientes y solicitudes de creación.
+- `customerService.ts`: comunicación con los endpoints de clientes.
+- `useCustomers.ts`: carga, gestión del estado y creación de clientes.
+- `CustomersPage.tsx`: presentación del listado, búsqueda y formulario de creación.
+
+La página permite:
+
+- Consultar los clientes de la empresa activa.
+- Buscar clientes por nombre, apellidos, correo electrónico o teléfono.
+- Crear nuevos clientes.
+- Actualizar el listado local después de una creación satisfactoria.
+
+La edición y eliminación de clientes no están disponibles en esta versión, ya que el backend todavía no expone esas operaciones.
 
 ## 6. Seguridad y autenticación
 
@@ -233,6 +258,10 @@ Los endpoints de registro e inicio de sesión son públicos. Los endpoints de in
 - `GET /api/v1/customers` — Listar los clientes de la empresa activa.
 - `GET /api/v1/customers/{customerId}` — Consultar un cliente.
 
+Las operaciones de consulta y creación están limitadas a la empresa activa. El backend valida el contexto empresarial y evita el acceso a clientes pertenecientes a otras empresas.
+
+La API actual no contempla endpoints de edición ni eliminación de clientes.
+
 ### Ventas
 - `POST /api/v1/sales` — Crear una venta.
 - `GET /api/v1/sales` — Listar las ventas de la empresa activa.
@@ -305,11 +334,14 @@ La configuración compartida se encuentra en `src/lib/api.ts` y contempla:
 - Envío de `X-Business-Id` en las peticiones empresariales.
 - Exclusión de los endpoints de autenticación del encabezado empresarial.
 
+Los módulos de frontend reutilizan esta instancia de Axios para mantener una configuración HTTP común y evitar duplicar interceptores o lógica de autenticación.
+
 ### Configuración CORS
 
 El backend permite las peticiones del entorno de desarrollo frontend desde:
 
-`http://localhost:5173`
+- `http://localhost:5173`
+- `http://localhost:5174`
 
 Se habilitan los métodos HTTP:
 
@@ -389,8 +421,17 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Integración con los endpoints de usuario y empresas.
 - Comunicación autenticada con el backend.
 - Integración del dashboard con datos reales.
+- Integración del módulo Customers con la API.
+- Listado y búsqueda de clientes.
+- Creación de clientes y actualización del listado tras guardar.
+- Integración de la ruta protegida `/customers`.
 
-**Validación realizada:** build de producción satisfactorio y acceso funcional al dashboard después del inicio de sesión.
+**Validaciones realizadas:**
+- Build de producción satisfactorio después de integrar el módulo Customers.
+- Inicio de sesión funcional desde el navegador.
+- Recuperación de los datos del usuario y sus empresas.
+- Carga de clientes reales desde el backend.
+- Creación de un cliente comprobada desde la interfaz.
 
 ### Pendiente de ampliar
 
@@ -406,13 +447,14 @@ Incluido:
 - Empresas y membresías.
 - Roles.
 - Activación de módulos.
-- Clientes.
+- Clientes: consulta, búsqueda y creación.
 - Ventas y cancelación de ventas.
 - Gastos y categorías predefinidas.
 - Dashboard y filtros temporales.
 - Inicio de sesión en frontend.
 - Rutas protegidas.
 - Dashboard frontend conectado a datos reales.
+- Módulo Customers frontend conectado a datos reales.
 
 Fuera del MVP:
 - Inventario.

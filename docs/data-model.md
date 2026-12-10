@@ -1,6 +1,6 @@
 # BizPulse — Modelo de datos
 
-**Versión:** 1.1  
+**Versión:** 1.2
 **Estado:** Implementación parcial del modelo  
 **Base de datos:** PostgreSQL 17  
 **Identificadores:** BIGINT autoincremental
@@ -124,7 +124,11 @@ Comportamiento:
 - Los campos `surname`, `email`, `phone`, `address`, `tax_id` y `notes` son opcionales.
 - `created_at` registra la creación y `updated_at` la última actualización.
 
-**Estado:** Implementado. Creación, listado, consulta individual y aislamiento multiempresa están cubiertos por pruebas de integración.
+**Estado del backend:** Implementado. Creación, listado, consulta individual y aislamiento multiempresa están cubiertos por pruebas de integración.
+
+**Estado del frontend:** Implementado. El módulo permite consultar el listado de clientes, buscar por nombre, apellidos, email o teléfono y crear nuevos clientes.
+
+**Funcionalidades pendientes:** Edición y eliminación de clientes, que requieren implementar previamente los endpoints correspondientes en el backend.
 
 ### SALE
 

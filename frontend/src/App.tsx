@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './features/auth/context/AuthContext'
 import AppLayout from './components/layout/AppLayout'
 import DashboardPage from './features/dashboard/pages/DashboardPage'
 import LoginPage from './features/auth/pages/LoginPage'
+import CustomersPage from './features/customers/pages/CustomersPage'
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth()
@@ -21,7 +22,7 @@ function ProtectedRoutes() {
 
       <Route element={user ? <AppLayout /> : <Navigate to="/login" replace />}>
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/customers" element={<div>Customers</div>} />
+        <Route path="/customers" element={<CustomersPage />} />
         <Route path="/sales" element={<div>Sales</div>} />
         <Route path="/expenses" element={<div>Expenses</div>} />
         <Route path="/settings" element={<div>Settings</div>} />
