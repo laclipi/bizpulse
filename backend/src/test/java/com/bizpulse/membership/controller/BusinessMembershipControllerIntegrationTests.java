@@ -31,6 +31,9 @@ import com.bizpulse.membership.BusinessMembership;
 import com.bizpulse.membership.MembershipRole;
 import com.bizpulse.membership.repository.BusinessMembershipRepository;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -344,6 +347,119 @@ class BusinessMembershipControllerIntegrationTests {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
     }
+
+
+    // F14.4 - Eliminar miembros
+
+    @Test
+    void shouldAllowOwnerToRemoveEmployee() throws Exception {
+        TestBusiness owner = createTestBusiness("remove-owner");
+
+        Long membershipId = createMembershipInBusiness(
+                owner,
+                "remove-employee",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(delete(MEMBERS_URL + "/" + membershipId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString()))
+                .andExpect(status().isNoContent());
+
+        assertFalse(membershipRepository.existsById(membershipId));
+    }
+
+    @Test
+    void shouldAllowOwnerToRemoveAdmin() throws Exception {
+        TestBusiness owner = createTestBusiness("remove-admin-owner");
+
+        Long membershipId = createMembershipInBusiness(
+                owner,
+                "remove-admin",
+                MembershipRole.ADMIN);
+
+        mockMvc.perform(delete(MEMBERS_URL + "/" + membershipId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString()))
+                .andExpect(status().isNoContent());
+
+        assertFalse(membershipRepository.existsById(membershipId));
+    }
+
+    @Test
+    void shouldRejectAdminWhenRemovingBusinessMember() throws Exception {
+        TestBusiness admin = createMemberWithRole(
+                "remove-admin-actor",
+                MembershipRole.ADMIN);
+
+        Long membershipId = createMembershipInBusiness(
+                admin,
+                "remove-admin-target",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(delete(MEMBERS_URL + "/" + membershipId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.token())
+                .header("X-Business-Id", admin.businessId().toString()))
+                .andExpect(status().isForbidden());
+
+        assertFalse(!membershipRepository.existsById(membershipId));
+    }
+
+    @Test
+    void shouldRejectEmployeeWhenRemovingBusinessMember() throws Exception {
+        TestBusiness employee = createMemberWithRole(
+                "remove-employee-actor",
+                MembershipRole.EMPLOYEE);
+
+        Long membershipId = createMembershipInBusiness(
+                employee,
+                "remove-employee-target",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(delete(MEMBERS_URL + "/" + membershipId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + employee.token())
+                .header("X-Business-Id", employee.businessId().toString()))
+                .andExpect(status().isForbidden());
+
+        assertFalse(!membershipRepository.existsById(membershipId));
+    }
+
+    @Test
+    void shouldRejectRemovingOwnerMembership() throws Exception {
+        TestBusiness owner = createTestBusiness("remove-owner-protection");
+
+        Long membershipId = createMembershipInBusiness(
+                owner,
+                "remove-another-owner",
+                MembershipRole.OWNER);
+
+        mockMvc.perform(delete(MEMBERS_URL + "/" + membershipId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        assertFalse(!membershipRepository.existsById(membershipId));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRemovingMemberFromAnotherBusiness() throws Exception {
+        TestBusiness owner = createTestBusiness("remove-isolation-owner");
+        TestBusiness otherBusiness = createTestBusiness("remove-other-business");
+
+        Long membershipId = createMembershipInBusiness(
+                otherBusiness,
+                "remove-other-member",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(delete(MEMBERS_URL + "/" + membershipId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+
+        assertFalse(!membershipRepository.existsById(membershipId));
+    }
+
 
     // Métodos auxiliares
 

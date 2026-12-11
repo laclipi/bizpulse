@@ -109,6 +109,23 @@ public class BusinessMembershipService {
         return toResponse(membership);
     }
 
+        @Transactional
+    public void removeMember(Long membershipId) {
+        Long businessId = getActiveBusinessId();
+
+        BusinessMembership membership = membershipRepository
+                .findByIdAndBusinessId(membershipId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Membership not found in active business"));
+
+        if (membership.getRole() == MembershipRole.OWNER) {
+            throw new IllegalArgumentException(
+                    "An OWNER cannot be removed from the business");
+        }
+
+        membershipRepository.delete(membership);
+    }
+
     private Long getActiveBusinessId() {
         BusinessContext.BusinessContextData context = BusinessContext.get();
 
