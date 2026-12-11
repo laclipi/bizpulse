@@ -4,6 +4,7 @@ import AppLayout from './components/layout/AppLayout'
 import DashboardPage from './features/dashboard/pages/DashboardPage'
 import LoginPage from './features/auth/pages/LoginPage'
 import CustomersPage from './features/customers/pages/CustomersPage'
+import SalesPage from './features/sales/pages/SalesPage'
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth()
@@ -23,7 +24,7 @@ function ProtectedRoutes() {
       <Route element={user ? <AppLayout /> : <Navigate to="/login" replace />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/customers" element={<CustomersPage />} />
-        <Route path="/sales" element={<div>Sales</div>} />
+        <Route path="/sales" element={<SalesPage />} />
         <Route path="/expenses" element={<div>Expenses</div>} />
         <Route path="/settings" element={<div>Settings</div>} />
       </Route>
