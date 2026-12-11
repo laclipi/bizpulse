@@ -74,6 +74,21 @@ public class BusinessAuthorizationService {
     }
 
     /**
+     * Comprueba si el usuario puede gestionar los miembros
+     * de la empresa activa.
+     */
+    public boolean canManageMembers() {
+        BusinessContext.BusinessContextData context = BusinessContext.get();
+
+        if (context == null) {
+            return false;
+        }
+
+        return context.role() == MembershipRole.OWNER
+                || context.role() == MembershipRole.ADMIN;
+    }
+
+    /**
      * Comprueba únicamente la pertenencia a la empresa,
      * independientemente del rol.
      */
