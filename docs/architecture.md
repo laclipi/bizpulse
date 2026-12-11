@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 1.4
+**Versión:** 1.5  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -94,7 +94,12 @@ frontend/src/
 │   │   ├── pages/
 │   │   ├── services/
 │   │   └── types/
-│   └── sales/
+│   ├── sales/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   └── expenses/
 │       ├── hooks/
 │       ├── pages/
 │       ├── services/
@@ -157,6 +162,32 @@ La página permite:
 El indicador de ingresos excluye las ventas canceladas. La cancelación no elimina el registro, sino que actualiza su estado a `CANCELLED`.
 
 La ruta `/sales` está integrada en la configuración de navegación de la aplicación.
+
+### Módulo de gastos
+
+El módulo `features/expenses` implementa la gestión de gastos desde el frontend y consume la API REST de gastos y categorías.
+
+Sus responsabilidades se distribuyen entre:
+
+- `expense.types.ts`: contratos TypeScript para gastos, categorías y solicitudes de creación.
+- `expenseService.ts`: comunicación con los endpoints de gastos y categorías.
+- `useExpenses.ts`: carga de gastos y categorías, gestión del estado y creación de gastos.
+- `ExpensesPage.tsx`: presentación del listado, indicadores, búsqueda, formulario de creación y detalles.
+
+La página permite:
+
+- Consultar los gastos de la empresa activa.
+- Consultar el catálogo compartido de categorías.
+- Buscar gastos por descripción, categoría, importe o fecha.
+- Crear gastos asociados a una categoría existente.
+- Consultar los detalles de un gasto seleccionado.
+- Actualizar el listado y los indicadores después de crear un gasto.
+
+Los indicadores muestran el importe total de los gastos y el número de registros cargados.
+
+La edición y eliminación de gastos no están disponibles en esta versión.
+
+La ruta `/expenses` está integrada en la configuración de rutas de la aplicación.
 
 ## 6. Seguridad y autenticación
 
@@ -467,11 +498,18 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Consulta de detalles de ventas.
 - Cancelación de ventas completadas.
 - Actualización de los indicadores de ingresos y número de ventas tras las operaciones.
-- Integración de las rutas protegidas `/customers` y `/sales`.
+- Integración del módulo Expenses con la API.
+- Listado y búsqueda de gastos.
+- Consulta del catálogo de categorías.
+- Creación de gastos y actualización del listado tras guardar.
+- Visualización de detalles de gastos.
+- Actualización de los indicadores de gastos y número de registros tras la creación.
+- Integración de las rutas `/customers`, `/sales` y `/expenses` en la aplicación.
 
 **Validaciones realizadas:**
 - Build de producción satisfactorio después de integrar Customers.
 - Build de producción satisfactorio después de integrar Sales.
+- Build de producción satisfactorio después de integrar Expenses.
 - Inicio de sesión funcional desde el navegador.
 - Recuperación de los datos del usuario y sus empresas.
 - Carga y creación de clientes comprobadas desde la interfaz.
@@ -479,6 +517,9 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Creación de una venta comprobada desde la interfaz.
 - Cancelación de una venta comprobada desde la interfaz.
 - Verificación de que las ventas canceladas no se incluyen en los ingresos mostrados.
+- Carga de gastos y categorías comprobada desde el navegador.
+- Creación de gastos comprobada desde la interfaz.
+- Búsqueda y visualización de detalles de gastos comprobadas desde la interfaz.
 
 ### Pendiente de ampliar
 
@@ -496,13 +537,15 @@ Incluido:
 - Activación de módulos.
 - Clientes: consulta, búsqueda y creación.
 - Ventas: consulta, búsqueda, creación, detalle y cancelación.
-- Gastos y categorías predefinidas.
+- Gastos: consulta, búsqueda, creación y detalle.
+- Categorías de gastos predefinidas.
 - Dashboard y filtros temporales.
 - Inicio de sesión en frontend.
 - Rutas protegidas.
 - Dashboard frontend conectado a datos reales.
 - Módulo Customers frontend conectado a datos reales.
 - Módulo Sales frontend conectado a datos reales.
+- Módulo Expenses frontend conectado a datos reales.
 
 Fuera del MVP:
 - Inventario.
