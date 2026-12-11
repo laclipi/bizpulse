@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -51,6 +52,8 @@ class BusinessMembershipControllerIntegrationTests {
 
     @Autowired
     private BusinessMembershipRepository membershipRepository;
+
+    // F14.1 - Listar miembros
 
     @Test
     void shouldAllowOwnerToListBusinessMembers() throws Exception {
@@ -110,6 +113,240 @@ class BusinessMembershipControllerIntegrationTests {
                 .andExpect(status().isUnauthorized());
     }
 
+    // F14.2 - Añadir miembros existentes
+
+    @Test
+    void shouldAllowOwnerToAddExistingUserAsEmployee() throws Exception {
+        TestBusiness business = createTestBusiness("add-owner");
+        TestBusiness existingUser = createTestBusiness("existing-user");
+
+        mockMvc.perform(post(MEMBERS_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+                .header("X-Business-Id", business.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + existingUser.email() + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(existingUser.email()))
+                .andExpect(jsonPath("$.role").value("EMPLOYEE"))
+                .andExpect(jsonPath("$.userId").isNumber());
+    }
+
+    @Test
+    void shouldAllowAdminToAddExistingUserAsEmployee() throws Exception {
+        TestBusiness business = createMemberWithRole("add-admin", MembershipRole.ADMIN);
+        TestBusiness existingUser = createTestBusiness("admin-existing-user");
+
+        mockMvc.perform(post(MEMBERS_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+                .header("X-Business-Id", business.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + existingUser.email() + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(existingUser.email()))
+                .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+    }
+
+    @Test
+    void shouldRejectEmployeeWhenAddingBusinessMember() throws Exception {
+        TestBusiness business = createMemberWithRole(
+                "add-employee", MembershipRole.EMPLOYEE);
+        TestBusiness existingUser = createTestBusiness("employee-existing-user");
+
+        mockMvc.perform(post(MEMBERS_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+                .header("X-Business-Id", business.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + existingUser.email() + "\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenAddingNonExistingUser() throws Exception {
+        TestBusiness business = createTestBusiness("add-not-found");
+
+        mockMvc.perform(post(MEMBERS_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+                .header("X-Business-Id", business.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"unknown@bizpulse.local\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void shouldReturnConflictWhenAddingExistingBusinessMember() throws Exception {
+        TestBusiness business = createTestBusiness("add-duplicate");
+
+        mockMvc.perform(post(MEMBERS_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+                .header("X-Business-Id", business.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + business.email() + "\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEMBERSHIP_ALREADY_EXISTS"));
+    }
+
+    // F14.3 - Cambiar roles de miembros
+
+    @Test
+    void shouldAllowOwnerToPromoteEmployeeToAdmin() throws Exception {
+        TestBusiness owner = createTestBusiness("role-owner");
+
+        Long membershipId = createMembershipInBusiness(
+                owner,
+                "role-employee",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(patch(MEMBERS_URL + "/" + membershipId + "/role")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "role": "ADMIN"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+    }
+
+    @Test
+    void shouldAllowOwnerToDemoteAdminToEmployee() throws Exception {
+        TestBusiness owner = createTestBusiness("role-owner");
+
+        Long membershipId = createMembershipInBusiness(
+                owner,
+                "role-admin",
+                MembershipRole.ADMIN);
+
+        mockMvc.perform(patch(MEMBERS_URL + "/" + membershipId + "/role")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "role": "EMPLOYEE"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+    }
+
+    @Test
+    void shouldRejectAdminWhenChangingMemberRole() throws Exception {
+        TestBusiness admin = createMemberWithRole(
+                "role-admin-actor",
+                MembershipRole.ADMIN);
+
+        Long membershipId = createMembershipInBusiness(
+                admin,
+                "role-admin-target",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(patch(MEMBERS_URL + "/" + membershipId + "/role")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.token())
+                .header("X-Business-Id", admin.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "role": "ADMIN"
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldRejectEmployeeWhenChangingMemberRole() throws Exception {
+        TestBusiness employee = createMemberWithRole(
+                "role-employee-actor",
+                MembershipRole.EMPLOYEE);
+
+        Long membershipId = createMembershipInBusiness(
+                employee,
+                "role-employee-target",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(patch(MEMBERS_URL + "/" + membershipId + "/role")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + employee.token())
+                .header("X-Business-Id", employee.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "role": "ADMIN"
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldRejectAssigningOwnerRole() throws Exception {
+        TestBusiness owner = createTestBusiness("role-owner");
+
+        Long membershipId = createMembershipInBusiness(
+                owner,
+                "role-target",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(patch(MEMBERS_URL + "/" + membershipId + "/role")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "role": "OWNER"
+                        }
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void shouldRejectChangingExistingOwnerRole() throws Exception {
+        TestBusiness owner = createTestBusiness("role-owner");
+
+        Long membershipId = createMembershipInBusiness(
+                owner,
+                "role-another-owner",
+                MembershipRole.OWNER);
+
+        mockMvc.perform(patch(MEMBERS_URL + "/" + membershipId + "/role")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "role": "ADMIN"
+                        }
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenChangingMemberFromAnotherBusiness() throws Exception {
+        TestBusiness owner = createTestBusiness("role-owner-isolation");
+        TestBusiness otherBusiness = createTestBusiness("role-other-business");
+
+        Long membershipId = createMembershipInBusiness(
+                otherBusiness,
+                "role-other-member",
+                MembershipRole.EMPLOYEE);
+
+        mockMvc.perform(patch(MEMBERS_URL + "/" + membershipId + "/role")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.token())
+                .header("X-Business-Id", owner.businessId().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "role": "ADMIN"
+                        }
+                        """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    // Métodos auxiliares
+
     private TestBusiness createTestBusiness(String prefix) {
         String email = prefix + "-" + UUID.randomUUID() + "@bizpulse.local";
 
@@ -130,78 +367,7 @@ class BusinessMembershipControllerIntegrationTests {
                 email);
     }
 
-    @Test
-void shouldAllowOwnerToAddExistingUserAsEmployee() throws Exception {
-    TestBusiness business = createTestBusiness("add-owner");
-    TestBusiness existingUser = createTestBusiness("existing-user");
-
-    mockMvc.perform(post(MEMBERS_URL)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
-            .header("X-Business-Id", business.businessId().toString())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + existingUser.email() + "\"}"))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.email").value(existingUser.email()))
-            .andExpect(jsonPath("$.role").value("EMPLOYEE"))
-            .andExpect(jsonPath("$.userId").isNumber());
-}
-
-@Test
-void shouldAllowAdminToAddExistingUserAsEmployee() throws Exception {
-    TestBusiness business = createMemberWithRole("add-admin", MembershipRole.ADMIN);
-    TestBusiness existingUser = createTestBusiness("admin-existing-user");
-
-    mockMvc.perform(post(MEMBERS_URL)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
-            .header("X-Business-Id", business.businessId().toString())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + existingUser.email() + "\"}"))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.email").value(existingUser.email()))
-            .andExpect(jsonPath("$.role").value("EMPLOYEE"));
-}
-
-@Test
-void shouldRejectEmployeeWhenAddingBusinessMember() throws Exception {
-    TestBusiness business = createMemberWithRole(
-            "add-employee", MembershipRole.EMPLOYEE);
-    TestBusiness existingUser = createTestBusiness("employee-existing-user");
-
-    mockMvc.perform(post(MEMBERS_URL)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
-            .header("X-Business-Id", business.businessId().toString())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + existingUser.email() + "\"}"))
-            .andExpect(status().isForbidden());
-}
-
-@Test
-void shouldReturnNotFoundWhenAddingNonExistingUser() throws Exception {
-    TestBusiness business = createTestBusiness("add-not-found");
-
-    mockMvc.perform(post(MEMBERS_URL)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
-            .header("X-Business-Id", business.businessId().toString())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"unknown@bizpulse.local\"}"))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
-}
-
-@Test
-void shouldReturnConflictWhenAddingExistingBusinessMember() throws Exception {
-    TestBusiness business = createTestBusiness("add-duplicate");
-
-    mockMvc.perform(post(MEMBERS_URL)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
-            .header("X-Business-Id", business.businessId().toString())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"" + business.email() + "\"}"))
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("MEMBERSHIP_ALREADY_EXISTS"));
-}
-
-    private TestBusiness createMemberWithRole(String prefix, MembershipRole role) {
+       private TestBusiness createMemberWithRole(String prefix, MembershipRole role) {
         TestBusiness business = createTestBusiness(prefix + "-business");
 
         String email = prefix + "-member-" + UUID.randomUUID() + "@bizpulse.local";
@@ -231,6 +397,28 @@ void shouldReturnConflictWhenAddingExistingBusinessMember() throws Exception {
                 business.businessId(),
                 token,
                 email);
+    }
+    private Long createMembershipInBusiness(
+            TestBusiness business,
+            String prefix,
+            MembershipRole role) {
+
+        String email = prefix + "-" + UUID.randomUUID() + "@bizpulse.local";
+
+        var registration = registrationService.register(
+                "Additional Test User",
+                email,
+                "BizPulse123!",
+                "Empresa adicional " + prefix);
+
+        Business targetBusiness = businessRepository
+                .findById(business.businessId())
+                .orElseThrow(() -> new IllegalStateException("Test business not found"));
+
+        BusinessMembership membership = membershipRepository.save(
+                new BusinessMembership(registration.user(), targetBusiness, role));
+
+        return membership.getId();
     }
 
     private String createToken(String userId, String name, String email) {

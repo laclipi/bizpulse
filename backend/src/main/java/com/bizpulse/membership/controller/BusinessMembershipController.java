@@ -16,6 +16,10 @@ import com.bizpulse.membership.dto.MembershipResponse;
 import com.bizpulse.membership.service.BusinessMembershipService;
 
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
+import com.bizpulse.membership.dto.UpdateMemberRoleRequest;
 
 @RestController
 @RequestMapping("/api/v1/businesses/members")
@@ -40,4 +44,12 @@ public class BusinessMembershipController {
             @Valid @RequestBody AddMemberRequest request) {
         return membershipService.addMember(request);
     }
+
+    @PatchMapping("/{membershipId}/role")
+@PreAuthorize("@businessAuthorization.canManageMemberRoles()")
+public MembershipResponse updateMemberRole(
+        @PathVariable Long membershipId,
+        @Valid @RequestBody UpdateMemberRoleRequest request) {
+    return membershipService.updateMemberRole(membershipId, request);
+}
 }

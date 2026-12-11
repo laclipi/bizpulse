@@ -15,6 +15,7 @@ import com.bizpulse.membership.BusinessMembership;
 import com.bizpulse.membership.MembershipRole;
 import com.bizpulse.membership.dto.AddMemberRequest;
 import com.bizpulse.membership.dto.MembershipResponse;
+import com.bizpulse.membership.dto.UpdateMemberRoleRequest;
 import com.bizpulse.membership.repository.BusinessMembershipRepository;
 import com.bizpulse.tenant.BusinessContext;
 import com.bizpulse.user.User;
@@ -79,6 +80,33 @@ public class BusinessMembershipService {
             throw new MembershipAlreadyExistsException(
                     "User is already a member of this business");
         }
+    }
+
+    @Transactional
+    public MembershipResponse updateMemberRole(
+            Long membershipId,
+            UpdateMemberRoleRequest request) {
+
+        Long businessId = getActiveBusinessId();
+
+        BusinessMembership membership = membershipRepository
+                .findByIdAndBusinessId(membershipId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Membership not found in active business"));
+
+        if (membership.getRole() == MembershipRole.OWNER) {
+            throw new IllegalArgumentException(
+                    "The role of an OWNER cannot be changed");
+        }
+
+        if (request.role() == MembershipRole.OWNER) {
+            throw new IllegalArgumentException(
+                    "Cannot assign the OWNER role through this operation");
+        }
+
+        membership.changeRole(request.role());
+
+        return toResponse(membership);
     }
 
     private Long getActiveBusinessId() {

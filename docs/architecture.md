@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 1.6  
+**Versión:** 1.8 
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -191,27 +191,51 @@ La ruta `/expenses` está integrada en la configuración de rutas de la aplicaci
 
 ### Módulo de membresías
 
-El módulo `membership` gestiona las relaciones entre usuarios y empresas.
+El módulo `membership` gestiona las relaciones entre usuarios y empresas, así como la administración de los miembros de cada empresa.
 
 Las operaciones disponibles son:
 
 - Consulta de los miembros de la empresa activa.
 - Incorporación de usuarios existentes mediante su correo electrónico.
+- Modificación del rol de los miembros por parte del propietario de la empresa.
 
 Sus responsabilidades se distribuyen entre:
 
-- `BusinessMembershipController`: expone los endpoints de consulta e incorporación.
-- `BusinessMembershipService`: obtiene los miembros de la empresa activa y gestiona las nuevas membresías.
+- `BusinessMembershipController`: expone los endpoints de consulta, incorporación y modificación de roles.
+- `BusinessMembershipService`: gestiona las operaciones sobre las membresías utilizando el contexto empresarial activo.
+- `BusinessMembershipRepository`: proporciona consultas de membresías limitadas por identificador de empresa.
 - `MembershipResponse`: DTO de respuesta con los datos públicos de cada membresía.
 - `AddMemberRequest`: DTO de entrada para incorporar un usuario existente mediante su email.
+- `UpdateMemberRoleRequest`: DTO de entrada para solicitar un cambio de rol.
 
-La consulta utiliza el `BusinessContext` validado por el backend. No acepta un identificador de empresa proporcionado por el cliente como criterio de consulta.
+Todas las operaciones utilizan el `BusinessContext` validado por el backend. No aceptan un identificador de empresa proporcionado por el cliente como criterio de autorización.
 
-La incorporación utiliza igualmente la empresa activa del contexto empresarial. El usuario debe existir previamente y recibe automáticamente el rol `EMPLOYEE`.
+#### Consulta de miembros
 
-Los roles `OWNER` y `ADMIN` pueden incorporar miembros. El rol `EMPLOYEE` no dispone de este permiso.
+Los roles `OWNER`, `ADMIN` y `EMPLOYEE` pueden consultar los miembros de la empresa activa.
 
-La aplicación comprueba que el usuario no pertenezca ya a la empresa. La restricción única de base de datos protege también frente a duplicados concurrentes.
+#### Incorporación de miembros
+
+Los roles `OWNER` y `ADMIN` pueden incorporar usuarios que ya tengan una cuenta en BizPulse. El usuario debe existir previamente y recibe automáticamente el rol `EMPLOYEE`.
+
+La aplicación normaliza el correo electrónico y comprueba que no exista ya una membresía para ese usuario y empresa. La restricción única de base de datos protege también frente a duplicados concurrentes.
+
+#### Modificación de roles
+
+El rol `OWNER` puede modificar el rol de otros miembros de su empresa entre `ADMIN` y `EMPLOYEE`.
+
+Restricciones:
+
+- `OWNER`: puede modificar los roles de otros miembros.
+- `ADMIN`: no puede modificar roles.
+- `EMPLOYEE`: no puede modificar roles.
+- No se permite modificar el rol de un miembro `OWNER`.
+- No se permite asignar el rol `OWNER` mediante esta operación.
+
+La modificación se realiza sobre una membresía perteneciente a la empresa activa. Si la membresía no pertenece a esa empresa, la API responde con `404 Not Found`.
+
+La protección del último propietario se contempla como una regla adicional para la futura operación de eliminación de miembros.
+
 
 ## 6. Seguridad y autenticación
 
@@ -349,12 +373,11 @@ La API actual no contempla endpoints de edición ni eliminación de clientes.
 
 ### Membresías y equipo
 
-### Membresías y equipo
-
 Endpoints disponibles:
 
 - `GET /api/v1/businesses/members` — Listar los miembros de la empresa activa.
 - `POST /api/v1/businesses/members` — Incorporar un usuario existente a la empresa activa.
+- `PATCH /api/v1/businesses/members/{membershipId}/role` — Modificar el rol de un miembro.
 
 #### Consulta de miembros
 
@@ -377,9 +400,7 @@ La consulta devuelve exclusivamente las membresías de la empresa activa. No exp
 
 El endpoint `POST /api/v1/businesses/members` permite incorporar a un usuario que ya tenga una cuenta en BizPulse.
 
-El cuerpo de la petición contiene:
-
-- `email`: correo electrónico del usuario existente.
+El cuerpo de la petición contiene `email`, correspondiente al correo electrónico del usuario existente.
 
 El backend normaliza el correo electrónico antes de buscar al usuario y comprueba que exista.
 
@@ -389,18 +410,49 @@ Reglas de autorización:
 - `ADMIN`: puede incorporar miembros.
 - `EMPLOYEE`: no puede incorporar miembros.
 
-El nuevo miembro recibe automáticamente el rol `EMPLOYEE`. En esta versión no se permite seleccionar otro rol ni crear cuentas nuevas o enviar invitaciones.
+El nuevo miembro recibe automáticamente el rol `EMPLOYEE`. No se permite seleccionar otro rol ni crear cuentas nuevas o enviar invitaciones.
 
 Respuestas y errores:
 
 - `201 Created`: miembro incorporado correctamente.
-- `400 Bad Request`: email inválido o vacío (`VALIDATION_ERROR`).
+- `400 Bad Request`: email inválido o vacío.
 - `401 Unauthorized`: usuario no autenticado.
-- `403 Forbidden`: el usuario no tiene permisos para gestionar miembros.
-- `404 Not Found`: no existe ningún usuario con el email indicado (`RESOURCE_NOT_FOUND`).
-- `409 Conflict`: el usuario ya pertenece a la empresa activa (`MEMBERSHIP_ALREADY_EXISTS`).
+- `403 Forbidden`: el usuario no tiene permisos.
+- `404 Not Found`: no existe ningún usuario con el email indicado.
+- `409 Conflict`: el usuario ya pertenece a la empresa activa.
 
-La operación utiliza el contexto empresarial validado por el backend y una restricción única en base de datos para impedir membresías duplicadas.
+#### Modificación de roles
+
+El endpoint `PATCH /api/v1/businesses/members/{membershipId}/role` permite al propietario modificar el rol de un miembro de su empresa.
+
+El cuerpo de la petición contiene:
+
+- `role`: nuevo rol solicitado (`ADMIN` o `EMPLOYEE`).
+
+Reglas de autorización:
+
+- `OWNER`: puede modificar roles de otros miembros.
+- `ADMIN`: recibe `403 Forbidden`.
+- `EMPLOYEE`: recibe `403 Forbidden`.
+
+Restricciones:
+
+- No se permite asignar el rol `OWNER`.
+- No se permite modificar el rol de un miembro que ya sea `OWNER`.
+- La membresía debe pertenecer a la empresa activa.
+- Una membresía de otra empresa devuelve `404 Not Found`.
+
+Respuestas y errores:
+
+- `200 OK`: rol modificado correctamente.
+- `400 Bad Request`: rol nulo o no permitido, o intento de modificar un propietario.
+- `401 Unauthorized`: usuario no autenticado.
+- `403 Forbidden`: el usuario no tiene permisos para modificar roles.
+- `404 Not Found`: la membresía no pertenece a la empresa activa.
+
+La operación no permite eliminar miembros. La protección del último propietario se abordará junto con la futura funcionalidad de eliminación.
+
+
 
 ### Ventas
 - `POST /api/v1/sales` — Crear una venta.
@@ -555,12 +607,15 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Pruebas de cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
 - Pruebas de aislamiento multiempresa y validación de parámetros temporales del dashboard.
 - Pruebas de integración del listado de miembros, acceso según los tres roles y aislamiento multiempresa.
-- - Pruebas de integración de incorporación de miembros existentes por email.
-- Pruebas de autorización por rol OWNER, ADMIN y EMPLOYEE en la gestión de miembros.
-- Pruebas de errores para usuarios inexistentes y membresías duplicadas.
+- Pruebas de integración de incorporación de miembros existentes por email.
+- Pruebas de integración de incorporación de miembros existentes por email.
+- Pruebas de autorización para consulta, incorporación y modificación de roles.
+- Pruebas de promoción de EMPLOYEE a ADMIN y degradación de ADMIN a EMPLOYEE.
+- Pruebas de rechazo de modificación y asignación del rol OWNER.
+- Pruebas de aislamiento multiempresa en la modificación de roles.
 
 **Estado de la suite backend:**
-- 60 pruebas automatizadas superadas.
+- 67 pruebas automatizadas superadas.
 - 0 fallos.
 - 0 errores.
 
@@ -589,7 +644,7 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Visualización de detalles de gastos.
 - Actualización de los indicadores de gastos y número de registros tras la creación.
 - Integración de las rutas `/customers`, `/sales` y `/expenses` en la aplicación.
-- - Equipo: consulta de miembros de la empresa activa.
+- Equipo: consulta de miembros de la empresa activa.
 
 **Validaciones realizadas:**
 - Build de producción satisfactorio después de integrar Customers.
@@ -632,6 +687,7 @@ Incluido:
 - Módulo Sales frontend conectado a datos reales.
 - Módulo Expenses frontend conectado a datos reales.
 - Gestión de equipo: consulta e incorporación de usuarios existentes a una empresa.
+- Gestión de equipo: consulta, incorporación de usuarios existentes y modificación de roles por parte del OWNER.
 
 Fuera del MVP:
 - Inventario.
