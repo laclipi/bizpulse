@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 1.5  
+**Versión:** 1.6  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -189,6 +189,20 @@ La edición y eliminación de gastos no están disponibles en esta versión.
 
 La ruta `/expenses` está integrada en la configuración de rutas de la aplicación.
 
+### Módulo de membresías
+
+El módulo `membership` gestiona las relaciones entre usuarios y empresas.
+
+La consulta de miembros se realiza mediante:
+
+- `BusinessMembershipController`: expone el endpoint de consulta.
+- `BusinessMembershipService`: obtiene los miembros de la empresa activa.
+- `MembershipResponse`: DTO de respuesta con los datos públicos de cada membresía.
+
+El listado incluye el identificador de la membresía, identificador del usuario, nombre, correo electrónico, rol y fecha de incorporación.
+
+La consulta utiliza el `BusinessContext` validado por el backend. No acepta un identificador de empresa proporcionado por el cliente como criterio de consulta.
+
 ## 6. Seguridad y autenticación
 
 ### Backend
@@ -323,6 +337,26 @@ Las operaciones de consulta y creación están limitadas a la empresa activa. El
 
 La API actual no contempla endpoints de edición ni eliminación de clientes.
 
+### Membresías y equipo
+
+- `GET /api/v1/businesses/members` — Listar los miembros de la empresa activa.
+
+El endpoint requiere autenticación JWT y un contexto empresarial válido mediante `X-Business-Id`.
+
+Los roles `OWNER`, `ADMIN` y `EMPLOYEE` pueden consultar el listado.
+
+La respuesta incluye:
+- `membershipId`: identificador de la membresía.
+- `userId`: identificador del usuario.
+- `name`: nombre del usuario.
+- `email`: correo electrónico.
+- `role`: rol dentro de la empresa.
+- `joinedAt`: fecha de incorporación.
+
+La consulta devuelve exclusivamente las membresías de la empresa activa. No expone información sensible, como las contraseñas de los usuarios.
+
+En esta versión solo está implementada la consulta. La incorporación, modificación de roles y eliminación de miembros quedan pendientes.
+
 ### Ventas
 - `POST /api/v1/sales` — Crear una venta.
 - `GET /api/v1/sales` — Listar las ventas de la empresa activa.
@@ -455,6 +489,7 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 
 ## 14. Calidad
 
+
 ### Backend — Implementado
 
 - Pruebas unitarias de servicios.
@@ -474,9 +509,10 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Pruebas de integración del endpoint de dashboard.
 - Pruebas de cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
 - Pruebas de aislamiento multiempresa y validación de parámetros temporales del dashboard.
+- Pruebas de integración del listado de miembros, acceso según los tres roles y aislamiento multiempresa.
 
 **Estado de la suite backend:**
-- 50 pruebas automatizadas superadas.
+- 55 pruebas automatizadas superadas.
 - 0 fallos.
 - 0 errores.
 
@@ -505,6 +541,7 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Visualización de detalles de gastos.
 - Actualización de los indicadores de gastos y número de registros tras la creación.
 - Integración de las rutas `/customers`, `/sales` y `/expenses` en la aplicación.
+- - Equipo: consulta de miembros de la empresa activa.
 
 **Validaciones realizadas:**
 - Build de producción satisfactorio después de integrar Customers.
