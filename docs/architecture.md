@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 1.3
+**Versión:** 1.4
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -89,7 +89,12 @@ frontend/src/
 │   │   ├── pages/
 │   │   ├── services/
 │   │   └── types/
-│   └── customers/
+│   ├── customers/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   └── sales/
 │       ├── hooks/
 │       ├── pages/
 │       ├── services/
@@ -110,7 +115,7 @@ Los servicios encapsulan las llamadas HTTP, los tipos TypeScript representan los
 
 ### Módulo de clientes
 
-El módulo `features/customers` implementa la gestión inicial de clientes desde el frontend.
+El módulo `features/customers` implementa la gestión de clientes desde el frontend.
 
 Sus responsabilidades se distribuyen entre:
 
@@ -127,6 +132,31 @@ La página permite:
 - Actualizar el listado local después de una creación satisfactoria.
 
 La edición y eliminación de clientes no están disponibles en esta versión, ya que el backend todavía no expone esas operaciones.
+
+### Módulo de ventas
+
+El módulo `features/sales` implementa la gestión de ventas desde el frontend y consume la API REST de ventas.
+
+Sus responsabilidades se distribuyen entre:
+
+- `sale.types.ts`: contratos TypeScript para ventas, estados y solicitudes de creación.
+- `saleService.ts`: comunicación con los endpoints de ventas.
+- `useSales.ts`: carga de ventas, gestión del estado, creación y cancelación.
+- `SalesPage.tsx`: presentación del listado, indicadores, búsqueda, formulario de creación y detalles.
+
+La página permite:
+
+- Consultar las ventas de la empresa activa.
+- Buscar ventas por cliente, estado, importe o fecha.
+- Registrar una venta con cliente opcional.
+- Consultar los detalles de una venta.
+- Cancelar ventas que estén completadas.
+- Actualizar el listado después de crear o cancelar una venta.
+- Consultar los ingresos procedentes de ventas completadas y el número total de ventas.
+
+El indicador de ingresos excluye las ventas canceladas. La cancelación no elimina el registro, sino que actualiza su estado a `CANCELLED`.
+
+La ruta `/sales` está integrada en la configuración de navegación de la aplicación.
 
 ## 6. Seguridad y autenticación
 
@@ -267,6 +297,13 @@ La API actual no contempla endpoints de edición ni eliminación de clientes.
 - `GET /api/v1/sales` — Listar las ventas de la empresa activa.
 - `GET /api/v1/sales/{saleId}` — Consultar una venta.
 - `PATCH /api/v1/sales/{saleId}/cancel` — Cancelar una venta.
+
+La creación recibe:
+- `customerId`: identificador opcional del cliente.
+- `amount`: importe obligatorio y positivo.
+- `saleDate`: fecha obligatoria de la venta.
+
+La respuesta de venta contiene el identificador, cliente asociado, nombre del cliente, importe, fecha, estado y fecha de creación.
 
 Las ventas pueden asociarse opcionalmente a un cliente de la misma empresa.
 
@@ -424,14 +461,24 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Integración del módulo Customers con la API.
 - Listado y búsqueda de clientes.
 - Creación de clientes y actualización del listado tras guardar.
-- Integración de la ruta protegida `/customers`.
+- Integración del módulo Sales con la API.
+- Listado y búsqueda de ventas.
+- Creación de ventas con asociación opcional de clientes.
+- Consulta de detalles de ventas.
+- Cancelación de ventas completadas.
+- Actualización de los indicadores de ingresos y número de ventas tras las operaciones.
+- Integración de las rutas protegidas `/customers` y `/sales`.
 
 **Validaciones realizadas:**
-- Build de producción satisfactorio después de integrar el módulo Customers.
+- Build de producción satisfactorio después de integrar Customers.
+- Build de producción satisfactorio después de integrar Sales.
 - Inicio de sesión funcional desde el navegador.
 - Recuperación de los datos del usuario y sus empresas.
-- Carga de clientes reales desde el backend.
-- Creación de un cliente comprobada desde la interfaz.
+- Carga y creación de clientes comprobadas desde la interfaz.
+- Carga de ventas reales desde el backend.
+- Creación de una venta comprobada desde la interfaz.
+- Cancelación de una venta comprobada desde la interfaz.
+- Verificación de que las ventas canceladas no se incluyen en los ingresos mostrados.
 
 ### Pendiente de ampliar
 
@@ -448,13 +495,14 @@ Incluido:
 - Roles.
 - Activación de módulos.
 - Clientes: consulta, búsqueda y creación.
-- Ventas y cancelación de ventas.
+- Ventas: consulta, búsqueda, creación, detalle y cancelación.
 - Gastos y categorías predefinidas.
 - Dashboard y filtros temporales.
 - Inicio de sesión en frontend.
 - Rutas protegidas.
 - Dashboard frontend conectado a datos reales.
 - Módulo Customers frontend conectado a datos reales.
+- Módulo Sales frontend conectado a datos reales.
 
 Fuera del MVP:
 - Inventario.

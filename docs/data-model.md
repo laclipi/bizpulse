@@ -1,8 +1,8 @@
 # BizPulse — Modelo de datos
 
-**Versión:** 1.2
-**Estado:** Implementación parcial del modelo  
-**Base de datos:** PostgreSQL 17  
+**Versión:** 1.4
+**Estado:** Implementación parcial del modelo
+**Base de datos:** PostgreSQL 17
 **Identificadores:** BIGINT autoincremental
 
 ## 1. Convenciones generales
@@ -232,7 +232,13 @@ Comportamiento:
 - Los importes deben ser mayores que cero.
 - La descripción, categoría y fecha del gasto son obligatorias.
 
-**Estado:** Implementado. Creación, listado, consulta individual, validación e aislamiento multiempresa están cubiertos por pruebas de integración.
+**Estado del backend:** Implementado. Creación, listado, consulta individual, cancelación e aislamiento multiempresa están cubiertos por pruebas de integración.
+
+**Estado del frontend:** Implementado. El módulo permite consultar y buscar ventas, registrar nuevas ventas, asociarlas opcionalmente a un cliente y cancelar ventas existentes. También muestra indicadores de ventas completadas e ingresos.
+
+**Consulta de detalles:** La pantalla muestra los datos de cada venta a partir del listado cargado. El servicio frontend dispone del método para consultar una venta individual, pero todavía no está integrado en la pantalla.
+
+**Consideraciones:** Las ventas canceladas se conservan en la base de datos y no computan como ingresos. No se implementan líneas de productos ni inventario en el MVP.
 
 ## 3. Diagrama entidad-relación
 
