@@ -27,4 +27,18 @@ public class BusinessService {
                 business.getId(),
                 business.getName());
     }
+
+    @Transactional
+    public BusinessResponse updateBusiness(Long businessId, String name) {
+        Business business = businessRepository.findById(businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Business not found"));
+
+        business.updateName(name);
+
+        Business updatedBusiness = businessRepository.save(business);
+
+        return new BusinessResponse(
+                updatedBusiness.getId(),
+                updatedBusiness.getName());
+    }
 }
