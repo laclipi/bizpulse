@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 2.0  
+**Versión:** 2.1  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -311,6 +311,14 @@ El catálogo de módulos será común.
 La entidad `BusinessModule` permitirá activar o desactivar módulos por empresa.
 
 Las funcionalidades futuras podrán mostrarse como «Próximamente», pero no estarán activables hasta su implementación.
+La gestión de módulos se realiza por empresa:
+
+- `GET /api/v1/businesses/{businessId}/modules`: consulta los módulos y su estado. Requiere pertenecer a la empresa.
+- `PATCH /api/v1/businesses/{businessId}/modules/{moduleCode}`: activa o desactiva un módulo. Solo puede ejecutarlo un usuario con rol `OWNER`.
+
+La activación registra la fecha `activatedAt`. Al desactivar un módulo, esta fecha se establece a `null`.
+
+El backend valida la pertenencia a la empresa y los permisos antes de permitir cualquier modificación.
 
 ## 9. Persistencia
 
@@ -368,6 +376,45 @@ Los endpoints se organizan por recurso funcional.
 - `GET /api/v1/auth/me/businesses`
 
 Los endpoints de registro e inicio de sesión son públicos. Los endpoints de información del usuario requieren autenticación JWT.
+
+### Empresas
+
+- `GET /api/v1/businesses/{businessId}` — Consultar los datos de una empresa.
+- `PATCH /api/v1/businesses/{businessId}` — Actualizar el nombre de una empresa.
+
+#### Consulta de empresa
+
+El endpoint requiere autenticación JWT y pertenecer a la empresa solicitada.
+
+La respuesta incluye:
+
+- `businessId`: identificador de la empresa.
+- `businessName`: nombre de la empresa.
+
+#### Actualización de empresa
+
+El endpoint `PATCH /api/v1/businesses/{businessId}` permite modificar el nombre de la empresa.
+
+Solo el rol `OWNER` puede ejecutar esta operación.
+
+El cuerpo de la petición contiene:
+
+- `name`: nuevo nombre de la empresa.
+
+Reglas de validación:
+
+- El nombre es obligatorio y no puede estar vacío.
+- La longitud máxima es de 150 caracteres.
+- El backend valida el rol y la pertenencia a la empresa antes de realizar la actualización.
+- La operación se ejecuta dentro de una transacción.
+
+Respuestas y errores:
+
+- `200 OK`: datos de la empresa actualizados correctamente.
+- `400 Bad Request`: nombre vacío o superior a 150 caracteres.
+- `401 Unauthorized`: usuario no autenticado.
+- `403 Forbidden`: el usuario no tiene rol `OWNER` o intenta acceder a otra empresa.
+- `404 Not Found`: la empresa no existe.
 
 ### Clientes
 
@@ -649,10 +696,15 @@ La transferencia de propiedad y la gestión de cambios de propietario quedan fue
 - Pruebas de autorización para impedir eliminaciones por parte de ADMIN y EMPLOYEE.
 - Pruebas de protección de membresías OWNER.
 - Pruebas de aislamiento multiempresa en la eliminación de membresías.
+- Pruebas de integración de consulta y actualización de datos de empresa.
+- Pruebas de autorización para impedir actualizaciones por parte de ADMIN y EMPLOYEE.
+- Pruebas de validación del nombre de empresa y sus límites de longitud.
+- Pruebas de consulta y modificación de módulos por empresa.
+- Pruebas de autorización y aislamiento multiempresa en la gestión de módulos.
 
 **Estado conocido de la suite backend:**
 
-- 73 pruebas automatizadas superadas.
+- 85 pruebas automatizadas superadas.
 - 0 fallos.
 - 0 errores.
 

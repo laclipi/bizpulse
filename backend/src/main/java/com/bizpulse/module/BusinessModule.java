@@ -67,6 +67,11 @@ public class BusinessModule {
         return enabled;
     }
 
+    public void updateEnabled(boolean enabled) {
+        this.enabled = enabled;
+        this.activatedAt = enabled ? LocalDateTime.now() : null;
+    }
+
     public LocalDateTime getActivatedAt() {
         return activatedAt;
     }

@@ -45,6 +45,10 @@ public class Business {
         return name;
     }
 
+    public void updateName(String name) {
+        this.name = name;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }

@@ -110,4 +110,11 @@ public class BusinessAuthorizationService {
                 MembershipRole.ADMIN,
                 MembershipRole.EMPLOYEE);
     }
+
+    /**
+     * Comprueba si el usuario es OWNER de la empresa solicitada.
+     */
+    public boolean isOwner(Long businessId) {
+        return hasRole(businessId, MembershipRole.OWNER);
+    }
 }
