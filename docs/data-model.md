@@ -1,8 +1,8 @@
 # BizPulse — Modelo de datos
 
-**Versión:** 1.4
-**Estado:** Implementación parcial del modelo
-**Base de datos:** PostgreSQL 17
+**Versión:** 1.5  
+**Estado:** Modelo implementado parcialmente; entidades y relaciones documentadas según las funcionalidades actuales.  
+**Base de datos:** PostgreSQL 17  
 **Identificadores:** BIGINT autoincremental
 
 ## 1. Convenciones generales
@@ -87,9 +87,17 @@ Controla qué módulos están activados para cada empresa.
 | business_id | BIGINT | FK, NOT NULL |
 | module_id | BIGINT | FK, NOT NULL |
 | enabled | BOOLEAN | NOT NULL |
+| activated_at | TIMESTAMP | NULL |
 
 Restricción:
 - UNIQUE(business_id, module_id).
+
+Comportamiento:
+- Cada empresa dispone de una configuración independiente para cada módulo.
+- `enabled` indica si el módulo está habilitado para la empresa.
+- `activated_at` registra la fecha de activación del módulo.
+- Cuando un módulo está deshabilitado, `activated_at` puede ser NULL.
+- La activación y desactivación de módulos está restringida al rol OWNER.
 
 Al crear una empresa se registrarán las entradas del catálogo de módulos. Inicialmente solo estarán habilitados los módulos disponibles para el MVP.
 
@@ -232,13 +240,9 @@ Comportamiento:
 - Los importes deben ser mayores que cero.
 - La descripción, categoría y fecha del gasto son obligatorias.
 
-**Estado del backend:** Implementado. Creación, listado, consulta individual, cancelación e aislamiento multiempresa están cubiertos por pruebas de integración.
+**Estado del backend:** Implementado. Creación, listado, consulta individual e aislamiento multiempresa están cubiertos por pruebas de integración.
 
-**Estado del frontend:** Implementado. El módulo permite consultar y buscar ventas, registrar nuevas ventas, asociarlas opcionalmente a un cliente y cancelar ventas existentes. También muestra indicadores de ventas completadas e ingresos.
-
-**Consulta de detalles:** La pantalla muestra los datos de cada venta a partir del listado cargado. El servicio frontend dispone del método para consultar una venta individual, pero todavía no está integrado en la pantalla.
-
-**Consideraciones:** Las ventas canceladas se conservan en la base de datos y no computan como ingresos. No se implementan líneas de productos ni inventario en el MVP.
+**Estado del frontend:** Implementado. El módulo permite consultar y buscar gastos, registrar nuevos gastos, seleccionar categorías y consultar los detalles de cada gasto.
 
 ## 3. Diagrama entidad-relación
 
@@ -325,6 +329,7 @@ erDiagram
         bigint business_id FK
         bigint module_id FK
         boolean enabled
+        timestamp activated_at
     }
 ```
 

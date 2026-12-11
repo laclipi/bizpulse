@@ -1,11 +1,13 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 2.1  
+**Versión:** 2.2  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
 
 BizPulse es una plataforma SaaS modular para pequeños negocios. Permite gestionar operaciones y consultar indicadores de negocio desde un único lugar.
+
+Su arquitectura modular permite incorporar funcionalidades progresivamente y mantener el aislamiento de datos entre empresas.
 
 ## 2. Stack tecnológico
 
@@ -54,16 +56,16 @@ El backend expone una API REST versionada bajo `/api/v1`. El frontend consume es
 
 Paquetes organizados por funcionalidad:
 
-- auth
-- user
-- business
-- membership
-- module
-- customer
-- sale
-- expense
-- dashboard
-- common
+- `auth`
+- `user`
+- `business`
+- `membership`
+- `module`
+- `customer`
+- `sale`
+- `expense`
+- `dashboard`
+- `common`
 
 Cada módulo agrupa sus propias entidades, repositorios, servicios, DTOs y controladores cuando corresponde.
 
@@ -104,7 +106,12 @@ frontend/src/
 │   │   ├── pages/
 │   │   ├── services/
 │   │   └── types/
-│   └── team/
+│   ├── team/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   └── settings/
 │       ├── hooks/
 │       ├── pages/
 │       ├── services/
@@ -141,7 +148,7 @@ La página permite:
 - Crear nuevos clientes.
 - Actualizar el listado local después de una creación satisfactoria.
 
-La edición y eliminación de clientes no están disponibles en esta versión, ya que el backend todavía no expone esas operaciones.
+La edición y eliminación de clientes no están disponibles en esta versión.
 
 ### Módulo de ventas
 
@@ -241,6 +248,51 @@ La incorporación se realiza mediante el email de un usuario existente. El backe
 
 La eliminación de una membresía no elimina la cuenta del usuario.
 
+### Módulo de configuración empresarial
+
+El módulo `features/settings` permite consultar y administrar la configuración de la empresa activa.
+
+Sus responsabilidades se distribuyen entre:
+
+- `settings.types.ts`: contratos TypeScript para los datos de empresa, módulos y solicitudes de actualización.
+- `settingsService.ts`: comunicación con los endpoints de configuración empresarial y gestión de módulos.
+- `useSettings.ts`: carga de información empresarial y módulos, gestión del estado y operaciones de actualización.
+- `SettingsPage.tsx`: presentación de la información empresarial y de los controles de gestión de módulos.
+
+La página permite:
+
+- Consultar el nombre de la empresa activa.
+- Actualizar el nombre de la empresa.
+- Consultar los módulos disponibles.
+- Visualizar el estado de cada módulo.
+- Activar y desactivar módulos.
+- Mostrar estados de carga, errores y confirmaciones de actualización.
+
+La ruta `/settings` está integrada en la configuración de rutas y en el menú lateral de navegación.
+
+#### Permisos en frontend
+
+Las acciones disponibles dependen del rol del usuario en la empresa activa:
+
+- `OWNER`: puede consultar y modificar la configuración empresarial y los módulos.
+- `ADMIN`: puede consultar la configuración, sin modificarla.
+- `EMPLOYEE`: puede consultar la configuración, sin modificarla.
+
+El frontend adapta los controles a los permisos del usuario. La autorización definitiva corresponde siempre al backend.
+
+#### Comunicación con el backend
+
+El módulo utiliza la instancia compartida de Axios configurada en `lib/api.ts`.
+
+Consume los siguientes endpoints:
+
+- `GET /api/v1/businesses/{businessId}`
+- `PATCH /api/v1/businesses/{businessId}`
+- `GET /api/v1/businesses/{businessId}/modules`
+- `PATCH /api/v1/businesses/{businessId}/modules/{moduleCode}`
+
+Las operaciones de modificación requieren el rol `OWNER`.
+
 ## 6. Seguridad y autenticación
 
 ### Backend
@@ -253,9 +305,9 @@ La eliminación de una membresía no elimina la cuenta del usuario.
 
 Roles iniciales:
 
-- OWNER
-- ADMIN
-- EMPLOYEE
+- `OWNER`
+- `ADMIN`
+- `EMPLOYEE`
 
 ### Frontend
 
@@ -290,11 +342,9 @@ La autenticación y la autorización definitivas siempre se validan en el backen
 
 Se utiliza PostgreSQL con una base de datos y un esquema compartidos.
 
-Cada registro empresarial tendrá un `business_id`.
+Cada registro empresarial tiene un `business_id` cuando corresponde.
 
-El backend comprobará la membresía del usuario y limitará todas las consultas a la empresa activa.
-
-Las restricciones de base de datos impedirán referencias entre registros de empresas diferentes.
+El backend comprueba la membresía del usuario y limita las operaciones al contexto empresarial activo.
 
 La empresa activa se comunica al backend mediante el encabezado HTTP `X-Business-Id`.
 
@@ -302,15 +352,33 @@ El filtro de contexto empresarial comprueba que el usuario autenticado tiene una
 
 El backend no confía únicamente en el identificador enviado por el frontend: todas las consultas empresariales deben quedar limitadas al contexto validado.
 
-Los módulos de clientes, ventas, gastos, dashboard y membresías aplican este aislamiento mediante el contexto empresarial validado.
+Los módulos de clientes, ventas, gastos, dashboard, membresías y configuración empresarial aplican este aislamiento mediante el contexto empresarial validado.
+
+La autorización se refuerza mediante comprobaciones específicas de rol en las operaciones restringidas.
 
 ## 8. Gestión de módulos
 
-El catálogo de módulos será común.
+El catálogo de módulos es común para todas las empresas.
 
-La entidad `BusinessModule` permitirá activar o desactivar módulos por empresa.
+La entidad `BusinessModule` representa la relación entre una empresa y un módulo, permitiendo administrar su estado de forma independiente para cada empresa.
 
-Las funcionalidades futuras podrán mostrarse como «Próximamente», pero no estarán activables hasta su implementación.
+Los módulos iniciales disponibles son:
+
+| Código | Nombre |
+|---|---|
+| `CUSTOMERS` | Clientes |
+| `SALES` | Ventas |
+| `EXPENSES` | Gastos |
+| `DASHBOARD` | Dashboard |
+
+Cada relación empresarial mantiene, entre otros datos:
+
+- Identificador de la relación.
+- Empresa asociada.
+- Módulo asociado.
+- Estado de activación.
+- Fecha de activación.
+
 La gestión de módulos se realiza por empresa:
 
 - `GET /api/v1/businesses/{businessId}/modules`: consulta los módulos y su estado. Requiere pertenecer a la empresa.
@@ -319,6 +387,8 @@ La gestión de módulos se realiza por empresa:
 La activación registra la fecha `activatedAt`. Al desactivar un módulo, esta fecha se establece a `null`.
 
 El backend valida la pertenencia a la empresa y los permisos antes de permitir cualquier modificación.
+
+La disponibilidad de módulos se administra de manera independiente por empresa. La incorporación de nuevos módulos requiere implementar previamente su funcionalidad correspondiente.
 
 ## 9. Persistencia
 
@@ -338,12 +408,12 @@ Las categorías de gastos se almacenan en `expense_categories` como datos de ref
 
 El catálogo inicial se inserta mediante Flyway e incluye:
 
-- RENT
-- SALARIES
-- SUPPLIES
-- MARKETING
-- TRANSPORT
-- OTHER
+- `RENT`
+- `SALARIES`
+- `SUPPLIES`
+- `MARKETING`
+- `TRANSPORT`
+- `OTHER`
 
 Las categorías no pertenecen a una empresa individual. Cada gasto referencia una categoría existente mediante `category_id`.
 
@@ -361,6 +431,14 @@ Cada registro contiene:
 - Fecha de creación.
 
 La base de datos exige importes positivos y mantiene las relaciones con empresas y categorías mediante claves foráneas.
+
+### Módulos empresariales
+
+La entidad `BusinessModule` representa la activación de un módulo para una empresa.
+
+La relación permite almacenar el estado de habilitación y la fecha de activación, manteniendo una configuración independiente para cada empresa.
+
+El catálogo de módulos se mantiene separado de las asignaciones empresariales.
 
 ## 10. API REST
 
@@ -413,7 +491,7 @@ Respuestas y errores:
 - `200 OK`: datos de la empresa actualizados correctamente.
 - `400 Bad Request`: nombre vacío o superior a 150 caracteres.
 - `401 Unauthorized`: usuario no autenticado.
-- `403 Forbidden`: el usuario no tiene rol `OWNER` o intenta acceder a otra empresa.
+- `403 Forbidden`: el usuario no tiene rol `OWNER` o no está autorizado para modificar la empresa.
 - `404 Not Found`: la empresa no existe.
 
 ### Clientes
@@ -525,6 +603,49 @@ Respuestas y errores:
 - `403 Forbidden`: el usuario autenticado no tiene rol `OWNER`.
 - `404 Not Found`: la membresía no existe o pertenece a otra empresa.
 
+### Módulos empresariales
+
+Endpoints disponibles:
+
+- `GET /api/v1/businesses/{businessId}/modules`
+- `PATCH /api/v1/businesses/{businessId}/modules/{moduleCode}`
+
+#### Consulta de módulos
+
+El endpoint `GET /api/v1/businesses/{businessId}/modules` devuelve el catálogo de módulos y su estado para la empresa solicitada.
+
+Requiere autenticación y pertenencia a la empresa.
+
+La respuesta contiene:
+
+- `id`: identificador de la relación empresarial.
+- `code`: código del módulo.
+- `name`: nombre del módulo.
+- `description`: descripción.
+- `enabled`: estado de activación.
+- `activatedAt`: fecha de activación, o `null` cuando está deshabilitado.
+
+#### Actualización del estado
+
+El endpoint `PATCH /api/v1/businesses/{businessId}/modules/{moduleCode}` permite activar o desactivar un módulo.
+
+Solo puede ejecutarlo un usuario con rol `OWNER`.
+
+El cuerpo de la petición contiene:
+
+- `enabled`: valor booleano que indica el nuevo estado.
+
+Reglas de negocio:
+
+- El módulo debe existir en el catálogo.
+- La relación entre empresa y módulo debe existir.
+- El usuario debe pertenecer a la empresa solicitada.
+- Solo `OWNER` puede modificar el estado.
+- La activación establece `activatedAt`.
+- La desactivación establece `activatedAt` a `null`.
+
+Las modificaciones se realizan dentro de una transacción.
+
 ### Ventas
 
 - `POST /api/v1/sales` — Crear una venta.
@@ -560,7 +681,7 @@ Cada gasto debe estar asociado a una categoría existente y a la empresa activa.
 
 Los importes deben ser mayores que cero y las fechas y descripciones son obligatorias.
 
-Las consultas y operaciones sobre gastos se limitan a la empresa activa. Los registros pertenecientes a otras empresas no son accesibles y devuelven `404 Not Found`.
+Las consultas y operaciones sobre gastos se limitan a la empresa activa. Los registros pertenecientes a otras empresas no son accesibles.
 
 El catálogo de categorías es compartido y de solo lectura desde la API actual.
 
@@ -651,7 +772,7 @@ La visualización utiliza Recharts.
 
 ## 13. Gestión de propietarios
 
-Al crear una empresa, el usuario creador recibirá automáticamente el rol `OWNER`.
+Al crear una empresa, el usuario creador recibe automáticamente el rol `OWNER`.
 
 Toda empresa deberá tener al menos un propietario.
 
@@ -669,82 +790,134 @@ La transferencia de propiedad y la gestión de cambios de propietario quedan fue
 
 ### Backend — Implementado
 
-- Pruebas unitarias de servicios.
-- Pruebas de integración de autenticación y registro.
-- Pruebas de autorización mediante Spring Security y JWT.
-- Pruebas de aislamiento multiempresa.
-- Pruebas de validación de datos de entrada.
-- Pruebas de los endpoints de gestión de clientes.
-- Pruebas de creación, consulta y listado de ventas.
-- Pruebas de cancelación de ventas.
-- Pruebas de asociación de clientes y ventas dentro de la misma empresa.
-- Pruebas de creación, consulta y listado de gastos.
-- Pruebas del catálogo de categorías de gastos.
-- Pruebas de validación de importes y categorías.
-- Pruebas de aislamiento multiempresa para gastos.
-- Gestión centralizada de errores mediante `GlobalExceptionHandler`.
-- Pruebas de integración del endpoint de dashboard.
-- Pruebas de cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
-- Pruebas de aislamiento multiempresa y validación de parámetros temporales del dashboard.
-- Pruebas de integración del listado de miembros, acceso según los tres roles y aislamiento multiempresa.
-- Pruebas de integración de incorporación de miembros existentes por email.
-- Pruebas de autorización para consulta, incorporación y modificación de roles.
-- Pruebas de promoción de EMPLOYEE a ADMIN y degradación de ADMIN a EMPLOYEE.
-- Pruebas de rechazo de modificación y asignación del rol OWNER.
-- Pruebas de aislamiento multiempresa en la modificación de roles.
-- Pruebas de eliminación de membresías con rol ADMIN y EMPLOYEE.
-- Pruebas de autorización para impedir eliminaciones por parte de ADMIN y EMPLOYEE.
-- Pruebas de protección de membresías OWNER.
-- Pruebas de aislamiento multiempresa en la eliminación de membresías.
-- Pruebas de integración de consulta y actualización de datos de empresa.
-- Pruebas de autorización para impedir actualizaciones por parte de ADMIN y EMPLOYEE.
-- Pruebas de validación del nombre de empresa y sus límites de longitud.
-- Pruebas de consulta y modificación de módulos por empresa.
-- Pruebas de autorización y aislamiento multiempresa en la gestión de módulos.
+El proyecto dispone de pruebas unitarias y de integración para:
 
-**Estado conocido de la suite backend:**
+- Autenticación y registro.
+- Autorización mediante Spring Security y JWT.
+- Aislamiento multiempresa.
+- Validación de datos de entrada.
+- Gestión de clientes.
+- Creación, consulta y listado de ventas.
+- Cancelación de ventas.
+- Asociación de clientes y ventas dentro de la misma empresa.
+- Creación, consulta y listado de gastos.
+- Catálogo de categorías de gastos.
+- Validación de importes y categorías.
+- Aislamiento multiempresa para gastos.
+- Gestión centralizada de errores mediante `GlobalExceptionHandler`.
+- Endpoint de dashboard.
+- Cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
+- Aislamiento multiempresa y validación de parámetros temporales del dashboard.
+- Listado de miembros, acceso según los tres roles y aislamiento multiempresa.
+- Incorporación de miembros existentes por email.
+- Autorización para consulta, incorporación y modificación de roles.
+- Promoción de `EMPLOYEE` a `ADMIN` y degradación de `ADMIN` a `EMPLOYEE`.
+- Rechazo de modificación y asignación del rol `OWNER`.
+- Aislamiento multiempresa en la modificación de roles.
+- Eliminación de membresías con rol `ADMIN` y `EMPLOYEE`.
+- Protección de membresías `OWNER`.
+- Aislamiento multiempresa en la eliminación de membresías.
+- Consulta y actualización de datos de empresa.
+- Validación del nombre de empresa y sus límites de longitud.
+- Autorización para impedir actualizaciones por parte de `ADMIN` y `EMPLOYEE`.
+- Consulta y modificación de módulos por empresa.
+- Autorización y aislamiento multiempresa en la gestión de módulos.
+
+**Estado de la suite backend:**
 
 - 85 pruebas automatizadas superadas.
 - 0 fallos.
 - 0 errores.
 
+Para ejecutar las pruebas desde `backend`:
+
+```cmd
+mvnw.cmd test
+```
+
 ### Frontend — Implementado
 
-- Build de producción con TypeScript y Vite.
+Se ha validado el build de producción con TypeScript y Vite y la integración funcional de los módulos con el backend.
+
+Funcionalidades implementadas:
+
 - Integración del flujo de inicio de sesión.
 - Gestión global de sesión y restauración de autenticación.
 - Protección de rutas privadas.
 - Integración con los endpoints de usuario y empresas.
 - Comunicación autenticada con el backend.
 - Integración del dashboard con datos reales.
-- Integración del módulo Customers con la API.
 - Listado y búsqueda de clientes.
 - Creación de clientes y actualización del listado tras guardar.
-- Integración del módulo Sales con la API.
 - Listado y búsqueda de ventas.
 - Creación de ventas con asociación opcional de clientes.
 - Consulta de detalles de ventas.
 - Cancelación de ventas completadas.
 - Actualización de los indicadores de ingresos y número de ventas tras las operaciones.
-- Integración del módulo Expenses con la API.
 - Listado y búsqueda de gastos.
 - Consulta del catálogo de categorías.
 - Creación de gastos y actualización del listado tras guardar.
 - Visualización de detalles de gastos.
-- Actualización de los indicadores de gastos y número de registros tras la creación.
-- Integración del módulo Team con la API.
+- Actualización de los indicadores de gastos tras la creación.
 - Listado de miembros de la empresa activa.
 - Incorporación de usuarios existentes mediante email.
-- Modificación de roles entre ADMIN y EMPLOYEE.
-- Eliminación de membresías ADMIN y EMPLOYEE.
+- Modificación de roles entre `ADMIN` y `EMPLOYEE`.
+- Eliminación de membresías `ADMIN` y `EMPLOYEE`.
 - Presentación de acciones según los permisos del rol.
-- Integración de la ruta `/team` y acceso desde el menú lateral.
+- Consulta de información de la empresa activa.
+- Actualización del nombre de la empresa.
+- Consulta de módulos disponibles.
+- Activación y desactivación de módulos según permisos.
 
 **Validaciones realizadas:**
 
-- Build de producción satisfactorio después de integrar Customers.
-- Build de producción satisfactorio después de integrar Sales.
-- Build de producción satisfactorio después de integrar Expenses.
-- Build de producción satisfactorio después de integrar Team.
+- Build de producción satisfactorio después de integrar los módulos de clientes, ventas, gastos y equipo.
 - Inicio de sesión funcional desde el navegador.
-- Recuperación de los datos del usuario y
+- Recuperación de los datos del usuario y de sus empresas.
+- Navegación entre las distintas funcionalidades.
+- Integración de los módulos con los endpoints correspondientes.
+- Verificación funcional de la configuración empresarial.
+- Actualización del nombre de la empresa desde la interfaz.
+- Activación y desactivación de los módulos desde la interfaz.
+- Restricción visual de las acciones según el rol del usuario.
+
+**Build de producción:** validado correctamente mediante `npm run build`.
+
+Las pruebas automatizadas específicas del frontend están pendientes de ampliación. La validación actual incluye el build de producción y comprobaciones funcionales de las principales operaciones desde el navegador.
+
+## 15. Estado de la arquitectura
+
+BizPulse mantiene una arquitectura de monolito modular dentro de un monorepo.
+
+Las funcionalidades actualmente integradas son:
+
+- Autenticación y contexto empresarial.
+- Gestión de clientes.
+- Gestión de ventas.
+- Gestión de gastos.
+- Dashboard financiero.
+- Gestión de miembros y roles.
+- Configuración empresarial.
+- Gestión de módulos por empresa.
+
+El backend dispone de pruebas automatizadas para los principales casos de uso, reglas de negocio, permisos y aislamiento multiempresa.
+
+El frontend consume los servicios del backend mediante una configuración HTTP compartida y organiza las funcionalidades por dominio.
+
+La configuración empresarial permite administrar el nombre de la empresa y el estado de sus módulos. Las operaciones de modificación están restringidas al propietario de la empresa.
+
+La arquitectura está preparada para incorporar nuevas funcionalidades manteniendo la separación de responsabilidades y el aislamiento de datos entre empresas.
+
+## 16. Evolución futura
+
+Las siguientes funcionalidades quedan fuera del alcance actual y podrán incorporarse progresivamente:
+
+- Inventario y control de existencias.
+- Facturación.
+- Informes avanzados.
+- Gestión de suscripciones.
+- Transferencia de propiedad empresarial.
+- Ampliación de las pruebas automatizadas del frontend.
+- Pruebas end-to-end de los principales flujos de usuario.
+
+Las nuevas funcionalidades deberán respetar la arquitectura modular, los mecanismos de autorización y el aislamiento multiempresa existentes.
