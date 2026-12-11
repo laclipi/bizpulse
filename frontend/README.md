@@ -43,6 +43,15 @@ BizPulse centraliza la gestión operativa y los indicadores financieros de peque
 - Evolución diaria de ingresos, gastos y beneficio.
 - Filtros por periodo.
 
+### Gestión del equipo
+- Listado de miembros de la empresa activa.
+- Incorporación de usuarios existentes mediante email.
+- Asignación inicial del rol EMPLOYEE al incorporar un miembro.
+- Modificación de roles entre ADMIN y EMPLOYEE.
+- Eliminación de membresías.
+- Acciones disponibles según el rol del usuario.
+- Aislamiento de las operaciones respecto a la empresa activa.
+
 ## Stack tecnológico
 
 | Área | Tecnologías |
@@ -97,6 +106,19 @@ X-Business-Id: <businessId>
 El backend valida la membresía del usuario y limita las operaciones al contexto empresarial autorizado.
 
 La autorización se aplica en el backend y no depende únicamente de los controles visuales del frontend.
+
+### Organización del frontend
+
+La aplicación separa las funcionalidades por módulos:
+
+- `auth`: autenticación y contexto de sesión.
+- `customers`: gestión de clientes.
+- `dashboard`: indicadores y gráficos financieros.
+- `expenses`: gestión de gastos.
+- `sales`: gestión de ventas.
+- `team`: gestión de miembros y roles de la empresa.
+
+Los componentes compartidos y la comunicación con la API se mantienen fuera de los módulos funcionales.
 
 ## Requisitos previos
 
@@ -189,8 +211,51 @@ Principales recursos disponibles:
 | Gastos | `/expenses` | Crear, listar y consultar |
 | Categorías | `/expense-categories` | Consultar catálogo |
 | Dashboard | `/dashboard` | Indicadores financieros |
+| Equipo | `/businesses/members` | Listar, incorporar, modificar roles y eliminar miembros |
 
 La documentación detallada de endpoints, contratos y reglas de negocio se encuentra en `docs/architecture.md`.
+
+## Gestión del equipo
+
+La pantalla de gestión del equipo está disponible en la ruta:
+
+```text
+/team
+```
+
+Es accesible para los usuarios autenticados que pertenecen a la empresa activa. La navegación está integrada en el menú lateral.
+
+### Operaciones disponibles
+
+| Operación | Endpoint | Descripción |
+|---|---|---|
+| Listar miembros | `GET /api/v1/businesses/members` | Consulta los miembros de la empresa activa |
+| Añadir miembro | `POST /api/v1/businesses/members` | Incorpora un usuario existente mediante email |
+| Cambiar rol | `PATCH /api/v1/businesses/members/{membershipId}/role` | Modifica el rol de un miembro |
+| Eliminar miembro | `DELETE /api/v1/businesses/members/{membershipId}` | Elimina su membresía en la empresa |
+
+### Permisos por rol
+
+| Operación | OWNER | ADMIN | EMPLOYEE |
+|---|---:|---:|---:|
+| Consultar miembros | Sí | Sí | Sí |
+| Añadir usuarios existentes | Sí | Sí | No |
+| Cambiar roles | Sí | No | No |
+| Eliminar miembros | Sí | No | No |
+
+### Reglas de negocio
+
+- Solo se pueden incorporar usuarios que ya tengan una cuenta en BizPulse.
+- La incorporación asigna inicialmente el rol `EMPLOYEE`.
+- No se permiten membresías duplicadas para un mismo usuario y empresa.
+- Solo OWNER puede modificar los roles entre `ADMIN` y `EMPLOYEE`.
+- No se puede asignar ni modificar el rol OWNER mediante la operación de cambio de rol.
+- Solo OWNER puede eliminar membresías de ADMIN y EMPLOYEE.
+- No se puede eliminar la membresía OWNER mediante la operación de eliminación.
+- Eliminar una membresía no elimina la cuenta del usuario.
+- Todas las operaciones están limitadas a la empresa activa.
+
+El frontend adapta las acciones disponibles según el rol del usuario, pero el backend es siempre responsable de validar los permisos y el aislamiento multiempresa.
 
 ## Calidad y pruebas
 
@@ -204,8 +269,9 @@ El proyecto dispone de pruebas unitarias y de integración para:
 - Creación y cancelación de ventas.
 - Gestión de gastos y categorías.
 - Cálculos del dashboard y filtros temporales.
+- Gestión de miembros y permisos por rol.
 
-**Último estado documentado:** 50 pruebas automatizadas superadas.
+**Último estado conocido:** 73 pruebas automatizadas superadas, sin fallos ni errores.
 
 Para ejecutar las pruebas desde `backend`:
 
@@ -217,7 +283,7 @@ mvnw.cmd test
 
 Se ha validado el build de producción con TypeScript y Vite, así como la integración funcional de los módulos con el backend.
 
-Funcionalidades comprobadas desde la interfaz:
+Funcionalidades integradas desde la interfaz:
 
 - Autenticación y recuperación de la sesión.
 - Carga y creación de clientes.
@@ -226,8 +292,16 @@ Funcionalidades comprobadas desde la interfaz:
 - Listado, búsqueda y creación de gastos.
 - Consulta de detalles de ventas y gastos.
 - Actualización de indicadores tras las operaciones correspondientes.
+- Listado de miembros de la empresa activa.
+- Incorporación de usuarios existentes.
+- Modificación de roles según permisos.
+- Eliminación de membresías según permisos.
+
+**Build de producción:** validado correctamente mediante `npm run build`.
 
 Las pruebas automatizadas específicas del frontend están pendientes de ampliación.
+
+La revisión de ESLint mantiene algunos errores preexistentes en otros módulos del frontend, ajenos a la funcionalidad de gestión del equipo.
 
 ## Documentación técnica
 
@@ -247,5 +321,10 @@ Funcionalidades integradas:
 - Gestión de ventas.
 - Gestión de gastos.
 - Dashboard financiero.
+- Gestión de miembros y roles del equipo.
 
-Las funcionalidades futuras se incorporarán progresivamente siguiendo la arquitectura modular existente.
+La gestión del equipo está integrada en backend y frontend, utilizando el modelo de membresías existente.
+
+Las pruebas automatizadas específicas del frontend, así como nuevas mejoras de interfaz y validación end-to-end, podrán incorporarse progresivamente.
+
+Las funcionalidades futuras se desarrollarán siguiendo la arquitectura modular existente.
