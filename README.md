@@ -25,12 +25,14 @@ The goal is to provide a clear, practical and extensible tool to help business o
 - Sales management, including sale cancellation.
 - Expense management with predefined categories.
 - Dashboard with KPIs, charts and date filters.
+- Team management: list members, add existing users, update roles and remove members.
 - Frontend authentication and protected routes.
 - Dashboard connected to real backend data.
 
 ## Technology stack
 
 ### Backend
+
 - Java 21
 - Spring Boot 4.2.0
 - Spring Security
@@ -41,6 +43,7 @@ The goal is to provide a clear, practical and extensible tool to help business o
 - Maven Wrapper
 
 ### Frontend
+
 - React
 - TypeScript
 - Vite
@@ -51,6 +54,7 @@ The goal is to provide a clear, practical and extensible tool to help business o
 - Lucide React
 
 ### Infrastructure
+
 - Docker
 - Docker Compose
 - Git and GitHub
@@ -85,7 +89,12 @@ frontend/src/
 │   │   ├── pages/
 │   │   ├── services/
 │   │   └── types/
-│   └── dashboard/
+│   ├── dashboard/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   └── team/
 │       ├── hooks/
 │       ├── pages/
 │       ├── services/
@@ -132,6 +141,25 @@ The response contains:
 - `dailyData`: daily revenue, expenses and profit.
 
 The frontend uses Recharts for financial data visualization.
+
+### Team management
+
+The team management page is available at `/team` for authenticated business members.
+
+It supports:
+
+- Listing members of the active business.
+- Adding existing users by email.
+- Updating member roles between ADMIN and EMPLOYEE.
+- Removing ADMIN and EMPLOYEE memberships.
+
+Frontend actions follow the business role permissions:
+
+- **OWNER:** view, add, update roles and remove members.
+- **ADMIN:** view and add members.
+- **EMPLOYEE:** view members only.
+
+The backend remains responsible for enforcing authorization and business isolation.
 
 ## Authentication
 
@@ -619,6 +647,46 @@ The example illustrates the response structure and sample values, not a fixed da
 - Financial information is always scoped to the active business.
 - Customer count represents all customers belonging to the active business, independently of the selected date range.
 
+## Team management
+
+BizPulse provides business membership management through a business-scoped REST API.
+
+All team operations require authentication and an active business context. Membership operations are restricted to the active business.
+
+### Team endpoints
+
+Base path: `/api/v1/businesses/members`
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/businesses/members` | OWNER, ADMIN, EMPLOYEE | List members of the active business |
+| POST | `/api/v1/businesses/members` | OWNER, ADMIN | Add an existing user by email |
+| PATCH | `/api/v1/businesses/members/{membershipId}/role` | OWNER | Update a member's role |
+| DELETE | `/api/v1/businesses/members/{membershipId}` | OWNER | Remove a member from the active business |
+
+### Membership rules
+
+- Users can only be added if they already have a BizPulse account.
+- Adding a member assigns the `EMPLOYEE` role.
+- A user cannot be added twice to the same business.
+- Only OWNER can change roles between ADMIN and EMPLOYEE.
+- OWNER cannot assign or modify another OWNER membership through the role-management operation.
+- Only OWNER can remove ADMIN and EMPLOYEE memberships.
+- The OWNER membership cannot be removed through the member-removal operation.
+- Removing a membership does not delete the user's account.
+- All operations enforce active-business isolation.
+
+### Role permissions
+
+| Operation | OWNER | ADMIN | EMPLOYEE |
+|---|---:|---:|---:|
+| List members | Yes | Yes | Yes |
+| Add existing users | Yes | Yes | No |
+| Change member roles | Yes | No | No |
+| Remove members | Yes | No | No |
+
+The frontend exposes the corresponding actions through the team management page at `/team`. Backend authorization remains authoritative.
+
 ## Error handling
 
 The API uses structured `ProblemDetail` responses for handled errors.
@@ -823,7 +891,15 @@ The financial dashboard is implemented, including:
 - Multi-business data isolation.
 - Automated integration tests.
 
-**Backend test status: 50 automated tests passed, 0 failures and 0 errors.**
+Team and membership management is implemented, including:
+
+- Listing business members.
+- Adding existing users by email.
+- Updating member roles with OWNER authorization.
+- Removing memberships with OWNER authorization.
+- Protection of OWNER memberships and user accounts.
+- Active-business isolation.
+- Automated integration tests.
 
 ### Frontend
 
@@ -840,6 +916,10 @@ The frontend foundation and backend integration are implemented, including:
 - Protected application routes.
 - Dashboard integration with real backend data.
 - Financial metrics and chart visualization.
+- Team management page.
+- Business member listing.
+- Adding existing users by email.
+- Role updates and member removal according to permissions.
 
 **Frontend validation:** production build completed successfully using `npm run build`.
 

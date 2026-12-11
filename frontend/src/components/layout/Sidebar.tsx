@@ -1,11 +1,20 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Users, ShoppingCart, Receipt, Settings, ChevronRight } from 'lucide-react'
+import {
+  LayoutDashboard,
+  Users,
+  UsersRound,
+  ShoppingCart,
+  Receipt,
+  Settings,
+  ChevronRight,
+} from 'lucide-react'
 
 const navigation = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard },
   { label: 'Customers', path: '/customers', icon: Users },
   { label: 'Sales', path: '/sales', icon: ShoppingCart },
   { label: 'Expenses', path: '/expenses', icon: Receipt },
+  { label: 'Team', path: '/team', icon: UsersRound },
 ]
 
 function Sidebar() {
