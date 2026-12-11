@@ -10,6 +10,7 @@ import com.bizpulse.business.Business;
 import com.bizpulse.common.exception.ResourceNotFoundException;
 import com.bizpulse.module.BusinessModule;
 import com.bizpulse.module.Module;
+import com.bizpulse.module.dto.BusinessModuleResponse;
 import com.bizpulse.module.repository.BusinessModuleRepository;
 import com.bizpulse.module.repository.ModuleRepository;
 
@@ -48,19 +49,38 @@ public class BusinessModuleService {
         }
 
         @Transactional(readOnly = true)
-        public List<BusinessModule> findAllByBusinessId(Long businessId) {
-                return businessModuleRepository.findAllByBusinessId(businessId);
+        public List<BusinessModuleResponse> findAllByBusinessId(Long businessId) {
+                return businessModuleRepository.findAllByBusinessId(businessId).stream()
+                                .map(this::toResponse)
+                                .toList();
         }
 
         @Transactional
-        public BusinessModule updateModuleStatus(Long businessId, String moduleCode, boolean enabled) {
+        public BusinessModuleResponse updateModuleStatus(
+                        Long businessId,
+                        String moduleCode,
+                        boolean enabled) {
+
                 BusinessModule businessModule = businessModuleRepository
                                 .findByBusinessIdAndModuleCode(businessId, moduleCode)
-                                .orElseThrow(() -> new ResourceNotFoundException("Module not found for this business"));
+                                .orElseThrow(() -> new ResourceNotFoundException(
+                                                "Module not found for this business"));
 
                 businessModule.updateEnabled(enabled);
 
-                return businessModuleRepository.save(businessModule);
+                return toResponse(businessModule);
+        }
+
+        private BusinessModuleResponse toResponse(BusinessModule businessModule) {
+                Module module = businessModule.getModule();
+
+                return new BusinessModuleResponse(
+                                businessModule.getId(),
+                                module.getCode(),
+                                module.getName(),
+                                module.getDescription(),
+                                businessModule.isEnabled(),
+                                businessModule.getActivatedAt());
         }
 
 }

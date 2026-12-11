@@ -7,6 +7,7 @@ import CustomersPage from './features/customers/pages/CustomersPage'
 import SalesPage from './features/sales/pages/SalesPage'
 import ExpensesPage from './features/expenses/pages/ExpensesPage'
 import TeamPage from './features/team/pages/TeamPage'
+import SettingsPage from './features/settings/pages/SettingsPage'
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth()
@@ -29,7 +30,7 @@ function ProtectedRoutes() {
         <Route path="/sales" element={<SalesPage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
         <Route path="/team" element={<TeamPage />} />
-        <Route path="/settings" element={<div>Settings</div>} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

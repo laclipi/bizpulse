@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.bizpulse.module.BusinessModule;
 import com.bizpulse.module.dto.BusinessModuleResponse;
 import com.bizpulse.module.service.BusinessModuleService;
 
@@ -30,9 +29,7 @@ public class BusinessModuleController {
     @GetMapping
     @PreAuthorize("@businessAuthorization.isMember(#businessId)")
     public List<BusinessModuleResponse> findAll(@PathVariable Long businessId) {
-        return businessModuleService.findAllByBusinessId(businessId).stream()
-                .map(this::toResponse)
-                .toList();
+        return businessModuleService.findAllByBusinessId(businessId);
     }
 
     @PatchMapping("/{moduleCode}")
@@ -42,22 +39,10 @@ public class BusinessModuleController {
             @PathVariable String moduleCode,
             @Valid @RequestBody UpdateModuleStatusRequest request) {
 
-        BusinessModule businessModule = businessModuleService.updateModuleStatus(
+        return businessModuleService.updateModuleStatus(
                 businessId,
                 moduleCode,
                 request.enabled());
-
-        return toResponse(businessModule);
-    }
-
-    private BusinessModuleResponse toResponse(BusinessModule businessModule) {
-        return new BusinessModuleResponse(
-                businessModule.getId(),
-                businessModule.getModule().getCode(),
-                businessModule.getModule().getName(),
-                businessModule.getModule().getDescription(),
-                businessModule.isEnabled(),
-                businessModule.getActivatedAt());
     }
 
     public record UpdateModuleStatusRequest(@NotNull Boolean enabled) {
