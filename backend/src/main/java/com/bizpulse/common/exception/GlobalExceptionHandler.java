@@ -92,4 +92,18 @@ public class GlobalExceptionHandler {
 
                 return ResponseEntity.badRequest().body(problem);
         }
+
+        @ExceptionHandler(MembershipAlreadyExistsException.class)
+        public ResponseEntity<ProblemDetail> handleMembershipAlreadyExists(
+                        MembershipAlreadyExistsException exception) {
+
+                ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage());
+
+                problem.setTitle("Membership already exists");
+                problem.setProperty("code", "MEMBERSHIP_ALREADY_EXISTS");
+
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+        }
 }

@@ -193,15 +193,25 @@ La ruta `/expenses` está integrada en la configuración de rutas de la aplicaci
 
 El módulo `membership` gestiona las relaciones entre usuarios y empresas.
 
-La consulta de miembros se realiza mediante:
+Las operaciones disponibles son:
 
-- `BusinessMembershipController`: expone el endpoint de consulta.
-- `BusinessMembershipService`: obtiene los miembros de la empresa activa.
+- Consulta de los miembros de la empresa activa.
+- Incorporación de usuarios existentes mediante su correo electrónico.
+
+Sus responsabilidades se distribuyen entre:
+
+- `BusinessMembershipController`: expone los endpoints de consulta e incorporación.
+- `BusinessMembershipService`: obtiene los miembros de la empresa activa y gestiona las nuevas membresías.
 - `MembershipResponse`: DTO de respuesta con los datos públicos de cada membresía.
-
-El listado incluye el identificador de la membresía, identificador del usuario, nombre, correo electrónico, rol y fecha de incorporación.
+- `AddMemberRequest`: DTO de entrada para incorporar un usuario existente mediante su email.
 
 La consulta utiliza el `BusinessContext` validado por el backend. No acepta un identificador de empresa proporcionado por el cliente como criterio de consulta.
+
+La incorporación utiliza igualmente la empresa activa del contexto empresarial. El usuario debe existir previamente y recibe automáticamente el rol `EMPLOYEE`.
+
+Los roles `OWNER` y `ADMIN` pueden incorporar miembros. El rol `EMPLOYEE` no dispone de este permiso.
+
+La aplicación comprueba que el usuario no pertenezca ya a la empresa. La restricción única de base de datos protege también frente a duplicados concurrentes.
 
 ## 6. Seguridad y autenticación
 
@@ -339,13 +349,21 @@ La API actual no contempla endpoints de edición ni eliminación de clientes.
 
 ### Membresías y equipo
 
+### Membresías y equipo
+
+Endpoints disponibles:
+
 - `GET /api/v1/businesses/members` — Listar los miembros de la empresa activa.
+- `POST /api/v1/businesses/members` — Incorporar un usuario existente a la empresa activa.
+
+#### Consulta de miembros
 
 El endpoint requiere autenticación JWT y un contexto empresarial válido mediante `X-Business-Id`.
 
 Los roles `OWNER`, `ADMIN` y `EMPLOYEE` pueden consultar el listado.
 
 La respuesta incluye:
+
 - `membershipId`: identificador de la membresía.
 - `userId`: identificador del usuario.
 - `name`: nombre del usuario.
@@ -355,7 +373,34 @@ La respuesta incluye:
 
 La consulta devuelve exclusivamente las membresías de la empresa activa. No expone información sensible, como las contraseñas de los usuarios.
 
-En esta versión solo está implementada la consulta. La incorporación, modificación de roles y eliminación de miembros quedan pendientes.
+#### Incorporación de miembros
+
+El endpoint `POST /api/v1/businesses/members` permite incorporar a un usuario que ya tenga una cuenta en BizPulse.
+
+El cuerpo de la petición contiene:
+
+- `email`: correo electrónico del usuario existente.
+
+El backend normaliza el correo electrónico antes de buscar al usuario y comprueba que exista.
+
+Reglas de autorización:
+
+- `OWNER`: puede incorporar miembros.
+- `ADMIN`: puede incorporar miembros.
+- `EMPLOYEE`: no puede incorporar miembros.
+
+El nuevo miembro recibe automáticamente el rol `EMPLOYEE`. En esta versión no se permite seleccionar otro rol ni crear cuentas nuevas o enviar invitaciones.
+
+Respuestas y errores:
+
+- `201 Created`: miembro incorporado correctamente.
+- `400 Bad Request`: email inválido o vacío (`VALIDATION_ERROR`).
+- `401 Unauthorized`: usuario no autenticado.
+- `403 Forbidden`: el usuario no tiene permisos para gestionar miembros.
+- `404 Not Found`: no existe ningún usuario con el email indicado (`RESOURCE_NOT_FOUND`).
+- `409 Conflict`: el usuario ya pertenece a la empresa activa (`MEMBERSHIP_ALREADY_EXISTS`).
+
+La operación utiliza el contexto empresarial validado por el backend y una restricción única en base de datos para impedir membresías duplicadas.
 
 ### Ventas
 - `POST /api/v1/sales` — Crear una venta.
@@ -510,9 +555,12 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Pruebas de cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
 - Pruebas de aislamiento multiempresa y validación de parámetros temporales del dashboard.
 - Pruebas de integración del listado de miembros, acceso según los tres roles y aislamiento multiempresa.
+- - Pruebas de integración de incorporación de miembros existentes por email.
+- Pruebas de autorización por rol OWNER, ADMIN y EMPLOYEE en la gestión de miembros.
+- Pruebas de errores para usuarios inexistentes y membresías duplicadas.
 
 **Estado de la suite backend:**
-- 55 pruebas automatizadas superadas.
+- 60 pruebas automatizadas superadas.
 - 0 fallos.
 - 0 errores.
 
@@ -583,6 +631,7 @@ Incluido:
 - Módulo Customers frontend conectado a datos reales.
 - Módulo Sales frontend conectado a datos reales.
 - Módulo Expenses frontend conectado a datos reales.
+- Gestión de equipo: consulta e incorporación de usuarios existentes a una empresa.
 
 Fuera del MVP:
 - Inventario.

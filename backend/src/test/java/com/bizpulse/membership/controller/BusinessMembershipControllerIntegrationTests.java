@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -17,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,6 +129,77 @@ class BusinessMembershipControllerIntegrationTests {
                 token,
                 email);
     }
+
+    @Test
+void shouldAllowOwnerToAddExistingUserAsEmployee() throws Exception {
+    TestBusiness business = createTestBusiness("add-owner");
+    TestBusiness existingUser = createTestBusiness("existing-user");
+
+    mockMvc.perform(post(MEMBERS_URL)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+            .header("X-Business-Id", business.businessId().toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + existingUser.email() + "\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").value(existingUser.email()))
+            .andExpect(jsonPath("$.role").value("EMPLOYEE"))
+            .andExpect(jsonPath("$.userId").isNumber());
+}
+
+@Test
+void shouldAllowAdminToAddExistingUserAsEmployee() throws Exception {
+    TestBusiness business = createMemberWithRole("add-admin", MembershipRole.ADMIN);
+    TestBusiness existingUser = createTestBusiness("admin-existing-user");
+
+    mockMvc.perform(post(MEMBERS_URL)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+            .header("X-Business-Id", business.businessId().toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + existingUser.email() + "\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").value(existingUser.email()))
+            .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+}
+
+@Test
+void shouldRejectEmployeeWhenAddingBusinessMember() throws Exception {
+    TestBusiness business = createMemberWithRole(
+            "add-employee", MembershipRole.EMPLOYEE);
+    TestBusiness existingUser = createTestBusiness("employee-existing-user");
+
+    mockMvc.perform(post(MEMBERS_URL)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+            .header("X-Business-Id", business.businessId().toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + existingUser.email() + "\"}"))
+            .andExpect(status().isForbidden());
+}
+
+@Test
+void shouldReturnNotFoundWhenAddingNonExistingUser() throws Exception {
+    TestBusiness business = createTestBusiness("add-not-found");
+
+    mockMvc.perform(post(MEMBERS_URL)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+            .header("X-Business-Id", business.businessId().toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"unknown@bizpulse.local\"}"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+}
+
+@Test
+void shouldReturnConflictWhenAddingExistingBusinessMember() throws Exception {
+    TestBusiness business = createTestBusiness("add-duplicate");
+
+    mockMvc.perform(post(MEMBERS_URL)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + business.token())
+            .header("X-Business-Id", business.businessId().toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + business.email() + "\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("MEMBERSHIP_ALREADY_EXISTS"));
+}
 
     private TestBusiness createMemberWithRole(String prefix, MembershipRole role) {
         TestBusiness business = createTestBusiness(prefix + "-business");
