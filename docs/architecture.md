@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 1.8 
+**Versión:** 1.9  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -198,10 +198,11 @@ Las operaciones disponibles son:
 - Consulta de los miembros de la empresa activa.
 - Incorporación de usuarios existentes mediante su correo electrónico.
 - Modificación del rol de los miembros por parte del propietario de la empresa.
+- Eliminación de membresías de usuarios por parte del propietario de la empresa.
 
 Sus responsabilidades se distribuyen entre:
 
-- `BusinessMembershipController`: expone los endpoints de consulta, incorporación y modificación de roles.
+- `BusinessMembershipController`: expone los endpoints de consulta, incorporación, modificación de roles y eliminación de membresías.
 - `BusinessMembershipService`: gestiona las operaciones sobre las membresías utilizando el contexto empresarial activo.
 - `BusinessMembershipRepository`: proporciona consultas de membresías limitadas por identificador de empresa.
 - `MembershipResponse`: DTO de respuesta con los datos públicos de cada membresía.
@@ -229,13 +230,28 @@ Restricciones:
 - `OWNER`: puede modificar los roles de otros miembros.
 - `ADMIN`: no puede modificar roles.
 - `EMPLOYEE`: no puede modificar roles.
-- No se permite modificar el rol de un miembro `OWNER`.
+- No se permite modificar el rol de ningún miembro `OWNER`.
 - No se permite asignar el rol `OWNER` mediante esta operación.
 
 La modificación se realiza sobre una membresía perteneciente a la empresa activa. Si la membresía no pertenece a esa empresa, la API responde con `404 Not Found`.
 
-La protección del último propietario se contempla como una regla adicional para la futura operación de eliminación de miembros.
+#### Eliminación de miembros
 
+El rol `OWNER` puede eliminar las membresías de usuarios con rol `ADMIN` o `EMPLOYEE` de su empresa.
+
+Restricciones:
+
+- `OWNER`: puede eliminar membresías de `ADMIN` y `EMPLOYEE`.
+- `ADMIN`: no puede eliminar miembros.
+- `EMPLOYEE`: no puede eliminar miembros.
+- No se permite eliminar ninguna membresía con rol `OWNER`.
+- La membresía debe pertenecer a la empresa activa.
+
+La operación elimina únicamente la relación entre el usuario y la empresa. La cuenta del usuario permanece en BizPulse y puede seguir perteneciendo a otras empresas.
+
+La eliminación se ejecuta dentro de una transacción. Si la membresía no pertenece a la empresa activa, la API responde con `404 Not Found`. Los intentos de eliminar un `OWNER` responden con `400 Bad Request`.
+
+La transferencia de propiedad y la gestión de cambios de propietario quedan fuera del alcance de esta funcionalidad.
 
 ## 6. Seguridad y autenticación
 
@@ -248,6 +264,7 @@ La protección del último propietario se contempla como una regla adicional par
 - API sin estado de sesión mediante `SessionCreationPolicy.STATELESS`.
 
 Roles iniciales:
+
 - OWNER
 - ADMIN
 - EMPLOYEE
@@ -339,6 +356,7 @@ Las categorías no pertenecen a una empresa individual. Cada gasto referencia un
 La tabla `expenses` almacena los gastos de cada empresa.
 
 Cada registro contiene:
+
 - Empresa propietaria (`business_id`).
 - Categoría (`category_id`).
 - Descripción.
@@ -355,6 +373,7 @@ Prefijo general: `/api/v1`.
 Los endpoints se organizan por recurso funcional.
 
 ### Autenticación y usuarios
+
 - `POST /api/v1/auth/register`
 - `POST /api/v1/auth/login`
 - `GET /api/v1/auth/me`
@@ -363,6 +382,7 @@ Los endpoints se organizan por recurso funcional.
 Los endpoints de registro e inicio de sesión son públicos. Los endpoints de información del usuario requieren autenticación JWT.
 
 ### Clientes
+
 - `POST /api/v1/customers` — Crear un cliente.
 - `GET /api/v1/customers` — Listar los clientes de la empresa activa.
 - `GET /api/v1/customers/{customerId}` — Consultar un cliente.
@@ -375,9 +395,10 @@ La API actual no contempla endpoints de edición ni eliminación de clientes.
 
 Endpoints disponibles:
 
-- `GET /api/v1/businesses/members` — Listar los miembros de la empresa activa.
-- `POST /api/v1/businesses/members` — Incorporar un usuario existente a la empresa activa.
-- `PATCH /api/v1/businesses/members/{membershipId}/role` — Modificar el rol de un miembro.
+- `GET /api/v1/businesses/members`
+- `POST /api/v1/businesses/members`
+- `PATCH /api/v1/businesses/members/{membershipId}/role`
+- `DELETE /api/v1/businesses/members/{membershipId}`
 
 #### Consulta de miembros
 
@@ -423,44 +444,61 @@ Respuestas y errores:
 
 #### Modificación de roles
 
-El endpoint `PATCH /api/v1/businesses/members/{membershipId}/role` permite al propietario modificar el rol de un miembro de su empresa.
+El endpoint `PATCH /api/v1/businesses/members/{membershipId}/role` permite modificar el rol de un miembro de la empresa activa.
+
+Solo el rol `OWNER` puede ejecutar esta operación.
 
 El cuerpo de la petición contiene:
 
 - `role`: nuevo rol solicitado (`ADMIN` o `EMPLOYEE`).
 
-Reglas de autorización:
+Reglas de negocio:
 
-- `OWNER`: puede modificar roles de otros miembros.
-- `ADMIN`: recibe `403 Forbidden`.
-- `EMPLOYEE`: recibe `403 Forbidden`.
-
-Restricciones:
-
-- No se permite asignar el rol `OWNER`.
-- No se permite modificar el rol de un miembro que ya sea `OWNER`.
+- `OWNER` puede cambiar el rol de otros miembros entre `ADMIN` y `EMPLOYEE`.
+- `ADMIN` y `EMPLOYEE` no pueden modificar roles.
+- No se permite modificar el rol de ninguna membresía `OWNER`.
+- No se permite asignar el rol `OWNER` mediante esta operación.
 - La membresía debe pertenecer a la empresa activa.
-- Una membresía de otra empresa devuelve `404 Not Found`.
 
 Respuestas y errores:
 
-- `200 OK`: rol modificado correctamente.
-- `400 Bad Request`: rol nulo o no permitido, o intento de modificar un propietario.
+- `200 OK`: rol actualizado correctamente.
+- `400 Bad Request`: rol inválido o intento de modificar/asignar `OWNER`.
 - `401 Unauthorized`: usuario no autenticado.
-- `403 Forbidden`: el usuario no tiene permisos para modificar roles.
-- `404 Not Found`: la membresía no pertenece a la empresa activa.
+- `403 Forbidden`: el usuario no tiene permisos.
+- `404 Not Found`: la membresía no existe o pertenece a otra empresa.
 
-La operación no permite eliminar miembros. La protección del último propietario se abordará junto con la futura funcionalidad de eliminación.
+#### Eliminación de miembros
 
+El endpoint `DELETE /api/v1/businesses/members/{membershipId}` permite eliminar la membresía de un usuario en la empresa activa, sin eliminar su cuenta de usuario.
 
+Solo el rol `OWNER` puede ejecutar esta operación.
+
+Reglas de negocio:
+
+- Solo se pueden eliminar membresías con rol `ADMIN` o `EMPLOYEE`.
+- No se permite eliminar ninguna membresía `OWNER`, aunque existan otros propietarios.
+- La membresía debe pertenecer a la empresa activa.
+- La operación se ejecuta dentro de una transacción.
+- Se elimina únicamente la relación entre el usuario y la empresa. La cuenta del usuario permanece intacta.
+
+Respuestas y errores:
+
+- `204 No Content`: membresía eliminada correctamente.
+- `400 Bad Request`: se intenta eliminar una membresía `OWNER`.
+- `401 Unauthorized`: usuario no autenticado.
+- `403 Forbidden`: el usuario autenticado no tiene rol `OWNER`.
+- `404 Not Found`: la membresía no existe o pertenece a otra empresa.
 
 ### Ventas
+
 - `POST /api/v1/sales` — Crear una venta.
 - `GET /api/v1/sales` — Listar las ventas de la empresa activa.
 - `GET /api/v1/sales/{saleId}` — Consultar una venta.
 - `PATCH /api/v1/sales/{saleId}/cancel` — Cancelar una venta.
 
 La creación recibe:
+
 - `customerId`: identificador opcional del cliente.
 - `amount`: importe obligatorio y positivo.
 - `saleDate`: fecha obligatoria de la venta.
@@ -470,12 +508,14 @@ La respuesta de venta contiene el identificador, cliente asociado, nombre del cl
 Las ventas pueden asociarse opcionalmente a un cliente de la misma empresa.
 
 Los estados iniciales contemplados son:
+
 - `COMPLETED`
 - `CANCELLED`
 
 La cancelación conserva el registro de la venta y modifica su estado, sin eliminar físicamente los datos.
 
 ### Gastos
+
 - `POST /api/v1/expenses` — Crear un gasto.
 - `GET /api/v1/expenses` — Listar los gastos de la empresa activa.
 - `GET /api/v1/expenses/{expenseId}` — Consultar un gasto.
@@ -508,7 +548,7 @@ El dashboard proporciona los siguientes indicadores:
 
 También devuelve una serie temporal diaria con ingresos, gastos y beneficio. Incluye todos los días del periodo, incluso aquellos sin movimientos.
 
-La respuesta organiza la información en tres bloques:
+La respuesta organiza la información en los siguientes campos:
 
 - `from`: fecha inicial del periodo.
 - `to`: fecha final del periodo.
@@ -580,12 +620,17 @@ Al crear una empresa, el usuario creador recibirá automáticamente el rol `OWNE
 
 Toda empresa deberá tener al menos un propietario.
 
-No se permitirá eliminar ni degradar al último propietario.
+Las operaciones actuales de modificación de roles y eliminación de miembros no permiten modificar ni eliminar ninguna membresía con rol `OWNER`, independientemente de que existan otros propietarios.
 
-Las operaciones de gestión de propietarios se protegerán mediante transacciones para evitar inconsistencias concurrentes.
+Esta restricción se aplica tanto a la modificación de roles como a la eliminación de membresías:
+
+- No se permite degradar a un `OWNER`.
+- No se permite eliminar a un `OWNER`.
+- No se permite asignar el rol `OWNER` mediante la operación de modificación de roles.
+
+La transferencia de propiedad y la gestión de cambios de propietario quedan fuera del alcance de las funcionalidades actuales y se abordarán mediante una operación específica en el futuro.
 
 ## 14. Calidad
-
 
 ### Backend — Implementado
 
@@ -608,14 +653,18 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Pruebas de aislamiento multiempresa y validación de parámetros temporales del dashboard.
 - Pruebas de integración del listado de miembros, acceso según los tres roles y aislamiento multiempresa.
 - Pruebas de integración de incorporación de miembros existentes por email.
-- Pruebas de integración de incorporación de miembros existentes por email.
 - Pruebas de autorización para consulta, incorporación y modificación de roles.
 - Pruebas de promoción de EMPLOYEE a ADMIN y degradación de ADMIN a EMPLOYEE.
 - Pruebas de rechazo de modificación y asignación del rol OWNER.
 - Pruebas de aislamiento multiempresa en la modificación de roles.
+- Pruebas de eliminación de membresías con rol ADMIN y EMPLOYEE.
+- Pruebas de autorización para impedir eliminaciones por parte de ADMIN y EMPLOYEE.
+- Pruebas de protección de membresías OWNER.
+- Pruebas de aislamiento multiempresa en la eliminación de membresías.
 
 **Estado de la suite backend:**
-- 67 pruebas automatizadas superadas.
+
+- 73 pruebas automatizadas superadas.
 - 0 fallos.
 - 0 errores.
 
@@ -647,6 +696,7 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 - Equipo: consulta de miembros de la empresa activa.
 
 **Validaciones realizadas:**
+
 - Build de producción satisfactorio después de integrar Customers.
 - Build de producción satisfactorio después de integrar Sales.
 - Build de producción satisfactorio después de integrar Expenses.
@@ -671,6 +721,7 @@ Las operaciones de gestión de propietarios se protegerán mediante transaccione
 ## 15. Alcance del MVP
 
 Incluido:
+
 - Autenticación.
 - Empresas y membresías.
 - Roles.
@@ -686,10 +737,13 @@ Incluido:
 - Módulo Customers frontend conectado a datos reales.
 - Módulo Sales frontend conectado a datos reales.
 - Módulo Expenses frontend conectado a datos reales.
-- Gestión de equipo: consulta e incorporación de usuarios existentes a una empresa.
-- Gestión de equipo: consulta, incorporación de usuarios existentes y modificación de roles por parte del OWNER.
+- Gestión de equipo en frontend: consulta de miembros de la empresa activa.
+- Gestión de equipo en backend: consulta e incorporación de usuarios existentes.
+- Gestión de equipo en backend: modificación de roles por parte del OWNER.
+- Gestión de equipo en backend: eliminación de membresías ADMIN y EMPLOYEE por parte del OWNER.
 
 Fuera del MVP:
+
 - Inventario.
 - Facturación legal.
 - Nóminas.
