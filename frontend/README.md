@@ -28,9 +28,11 @@ BizPulse centraliza la gestión operativa y los indicadores financieros de peque
 - Control de ingresos procedentes de ventas completadas.
 
 ### Gastos
-- Registro y consulta de gastos.
+- Listado y búsqueda de gastos.
+- Registro de nuevos gastos.
 - Asociación con categorías predefinidas.
-- Consulta de categorías compartidas.
+- Consulta del catálogo compartido de categorías.
+- Consulta de detalles de gastos.
 
 ### Dashboard
 - Ingresos procedentes de ventas completadas.
@@ -193,6 +195,7 @@ La documentación detallada de endpoints, contratos y reglas de negocio se encue
 ## Calidad y pruebas
 
 ### Backend
+
 El proyecto dispone de pruebas unitarias y de integración para:
 
 - Autenticación y autorización.
@@ -212,7 +215,19 @@ mvnw.cmd test
 
 ### Frontend
 
-Se ha validado el build de producción con TypeScript y Vite, así como la integración funcional de los módulos de clientes y ventas con el backend.
+Se ha validado el build de producción con TypeScript y Vite, así como la integración funcional de los módulos con el backend.
+
+Funcionalidades comprobadas desde la interfaz:
+
+- Autenticación y recuperación de la sesión.
+- Carga y creación de clientes.
+- Listado, búsqueda, creación y cancelación de ventas.
+- Carga de gastos y categorías.
+- Listado, búsqueda y creación de gastos.
+- Consulta de detalles de ventas y gastos.
+- Actualización de indicadores tras las operaciones correspondientes.
+
+Las pruebas automatizadas específicas del frontend están pendientes de ampliación.
 
 ## Documentación técnica
 
