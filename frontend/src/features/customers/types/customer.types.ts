@@ -21,3 +21,13 @@ export interface CreateCustomerRequest {
   taxId?: string | null
   notes?: string | null
 }
+
+export interface UpdateCustomerRequest {
+  name: string
+  surname?: string | null
+  email?: string | null
+  phone?: string | null
+  address?: string | null
+  taxId?: string | null
+  notes?: string | null
+}

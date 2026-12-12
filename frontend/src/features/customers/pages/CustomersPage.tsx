@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Mail, Phone, Plus, Search, Users, X } from 'lucide-react'
+import { Mail, Phone, Plus, Search, Users, X, Pencil, Trash2 } from 'lucide-react'
 import Card from '../../../components/ui/Card'
 import Button from '../../../components/ui/Button'
 import Input from '../../../components/ui/Input'
 import { useCustomers } from '../hooks/useCustomers'
-import type { CreateCustomerRequest } from '../types/customer.types'
+import type {
+  CreateCustomerRequest,
+  UpdateCustomerRequest,
+  Customer,
+} from '../types/customer.types'
 
 const emptyForm: CreateCustomerRequest = {
   name: '',
@@ -25,11 +29,12 @@ const formatDate = (date: string) =>
   }).format(new Date(date))
 
 function CustomersPage() {
-  const { customers, loading, error, addCustomer } = useCustomers()
+  const { customers, loading, error, addCustomer, editCustomer, removeCustomer } = useCustomers()
 
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [formData, setFormData] = useState<CreateCustomerRequest>(emptyForm)
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
   const [saving, setSaving] = useState(false)
 
   const filteredCustomers = useMemo(() => {
@@ -44,12 +49,32 @@ function CustomersPage() {
     )
   }, [customers, search])
 
+  const resetForm = () => {
+    setFormData(emptyForm)
+    setEditingCustomer(null)
+    setShowForm(false)
+  }
+
+  const handleEdit = (customer: Customer) => {
+    setEditingCustomer(customer)
+    setFormData({
+      name: customer.name,
+      surname: customer.surname ?? '',
+      email: customer.email ?? '',
+      phone: customer.phone ?? '',
+      address: customer.address ?? '',
+      taxId: customer.taxId ?? '',
+      notes: customer.notes ?? '',
+    })
+    setShowForm(true)
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     setSaving(true)
 
-    const success = await addCustomer({
+    const customerData = {
       name: formData.name.trim(),
       surname: formData.surname?.trim() || null,
       email: formData.email?.trim() || null,
@@ -57,13 +82,36 @@ function CustomersPage() {
       address: formData.address?.trim() || null,
       taxId: formData.taxId?.trim() || null,
       notes: formData.notes?.trim() || null,
-    })
+    }
+
+    let success: boolean
+
+    if (editingCustomer) {
+      success = await editCustomer(editingCustomer.id, customerData as UpdateCustomerRequest)
+    } else {
+      success = await addCustomer(customerData)
+    }
 
     setSaving(false)
 
     if (success) {
-      setFormData(emptyForm)
-      setShowForm(false)
+      resetForm()
+    }
+  }
+
+  const handleDelete = async (customer: Customer) => {
+    const customerName = [customer.name, customer.surname].filter(Boolean).join(' ')
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${customerName}? This action cannot be undone.`,
+    )
+
+    if (!confirmed) return
+
+    await removeCustomer(customer.id)
+
+    if (editingCustomer?.id === customer.id) {
+      resetForm()
     }
   }
 
@@ -83,7 +131,17 @@ function CustomersPage() {
           </p>
         </div>
 
-        <Button onClick={() => setShowForm((current) => !current)}>
+        <Button
+          onClick={() => {
+            if (showForm) {
+              resetForm()
+            } else {
+              setEditingCustomer(null)
+              setFormData(emptyForm)
+              setShowForm(true)
+            }
+          }}
+        >
           {showForm ? <X size={17} /> : <Plus size={17} />}
           {showForm ? 'Close form' : 'New customer'}
         </Button>
@@ -99,13 +157,17 @@ function CustomersPage() {
         </div>
       )}
 
-      {/* New customer form */}
+      {/* Customer form */}
       {showForm && (
         <Card padding="lg">
           <div className="mb-6">
-            <h3 className="text-lg font-semibold text-ink">New customer</h3>
+            <h3 className="text-lg font-semibold text-ink">
+              {editingCustomer ? 'Edit customer' : 'New customer'}
+            </h3>
             <p className="mt-1 text-sm text-ink/50">
-              Add the contact information for your new customer.
+              {editingCustomer
+                ? 'Update the contact information for this customer.'
+                : 'Add the contact information for your new customer.'}
             </p>
           </div>
 
@@ -117,7 +179,7 @@ function CustomersPage() {
                 placeholder="e.g. Laura"
                 value={formData.name}
                 onChange={(event) => setFormData({ ...formData, name: event.target.value })}
-                maxLength={150}
+                maxLength={120}
                 required
               />
 
@@ -185,18 +247,12 @@ function CustomersPage() {
             </div>
 
             <div className="flex flex-wrap justify-end gap-3 border-t border-ink/10 pt-5">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setShowForm(false)
-                  setFormData(emptyForm)
-                }}
-              >
+              <Button variant="secondary" onClick={resetForm}>
                 Cancel
               </Button>
 
               <Button type="submit" disabled={saving}>
-                {saving ? 'Saving...' : 'Save customer'}
+                {saving ? 'Saving...' : editingCustomer ? 'Update customer' : 'Save customer'}
               </Button>
             </div>
           </form>
@@ -230,13 +286,14 @@ function CustomersPage() {
           </div>
         ) : filteredCustomers.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left">
+            <table className="w-full min-w-[750px] text-left">
               <thead>
                 <tr className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink/40">
                   <th className="px-4 py-3 font-semibold">Customer</th>
                   <th className="px-4 py-3 font-semibold">Contact</th>
                   <th className="px-4 py-3 font-semibold">Phone</th>
                   <th className="px-4 py-3 font-semibold">Created</th>
+                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
 
@@ -283,6 +340,30 @@ function CustomersPage() {
 
                     <td className="px-4 py-4 text-sm text-ink/50">
                       {formatDate(customer.createdAt)}
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(customer)}
+                          aria-label={`Edit ${customer.name}`}
+                          title="Edit customer"
+                          className="rounded-lg p-2 text-ink/45 transition-colors hover:bg-teal/10 hover:text-teal"
+                        >
+                          <Pencil size={16} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(customer)}
+                          aria-label={`Delete ${customer.name}`}
+                          title="Delete customer"
+                          className="rounded-lg p-2 text-ink/45 transition-colors hover:bg-coral/10 hover:text-coral"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

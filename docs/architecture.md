@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 2.4  
+**Versión:** 2.5  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -140,23 +140,28 @@ Los servicios encapsulan las llamadas HTTP, los tipos TypeScript representan los
 
 ### Módulo de clientes
 
-El módulo `features/customers` implementa la gestión de clientes desde el frontend.
+El módulo `features/customers` implementa la gestión completa de clientes desde el frontend y consume la API REST de clientes.
 
 Sus responsabilidades se distribuyen entre:
 
-- `customer.types.ts`: contratos TypeScript para clientes y solicitudes de creación.
+- `customer.types.ts`: contratos TypeScript para clientes y solicitudes de creación y actualización.
 - `customerService.ts`: comunicación con los endpoints de clientes.
-- `useCustomers.ts`: carga, gestión del estado y creación de clientes.
-- `CustomersPage.tsx`: presentación del listado, búsqueda y formulario de creación.
+- `useCustomers.ts`: carga de clientes, gestión del estado y operaciones CRUD.
+- `CustomersPage.tsx`: presentación del listado, búsqueda, formulario de creación y edición y acciones sobre los clientes.
 
 La página permite:
 
 - Consultar los clientes de la empresa activa.
 - Buscar clientes por nombre, apellidos, correo electrónico o teléfono.
 - Crear nuevos clientes.
-- Actualizar el listado local después de una creación satisfactoria.
+- Editar los datos de clientes existentes.
+- Eliminar clientes.
+- Actualizar el estado local después de crear, modificar o eliminar un cliente.
+- Mostrar estados de carga y errores de las operaciones.
 
-La edición y eliminación de clientes no están disponibles en esta versión.
+Las operaciones están limitadas a la empresa activa. El frontend adapta el listado después de cada operación satisfactoria y el backend valida la pertenencia del cliente a la empresa antes de permitir su modificación o eliminación.
+
+La ruta `/customers` está integrada en la configuración de navegación de la aplicación.
 
 ### Módulo de ventas
 
@@ -554,22 +559,66 @@ Respuestas y errores:
 
 ### Clientes
 
-- `POST /api/v1/customers` — Crear un cliente.
-- `GET /api/v1/customers` — Listar los clientes de la empresa activa.
-- `GET /api/v1/customers/{customerId}` — Consultar un cliente.
-
-Las operaciones de consulta y creación están limitadas a la empresa activa. El backend valida el contexto empresarial y evita el acceso a clientes pertenecientes a otras empresas.
-
-La API actual no contempla endpoints de edición ni eliminación de clientes.
-
-### Membresías y equipo
+### Clientes
 
 Endpoints disponibles:
 
-- `GET /api/v1/businesses/members`
-- `POST /api/v1/businesses/members`
-- `PATCH /api/v1/businesses/members/{membershipId}/role`
-- `DELETE /api/v1/businesses/members/{membershipId}`
+- `POST /api/v1/customers` — Crear un cliente.
+- `GET /api/v1/customers` — Listar los clientes de la empresa activa.
+- `GET /api/v1/customers/{customerId}` — Consultar un cliente.
+- `PUT /api/v1/customers/{customerId}` — Actualizar un cliente.
+- `DELETE /api/v1/customers/{customerId}` — Eliminar un cliente.
+
+#### Creación y consulta
+
+Las operaciones de creación y consulta están limitadas a la empresa activa. El backend valida el contexto empresarial y evita el acceso a clientes pertenecientes a otras empresas.
+
+#### Actualización
+
+El endpoint `PUT /api/v1/customers/{customerId}` permite actualizar los datos de un cliente existente.
+
+El cuerpo de la petición contiene:
+
+- `name`: nombre obligatorio.
+- `surname`: apellidos opcionales.
+- `email`: correo electrónico opcional con formato válido.
+- `phone`: teléfono opcional.
+- `address`: dirección opcional.
+- `taxId`: identificación fiscal opcional.
+- `notes`: notas adicionales opcionales.
+
+Reglas de negocio:
+
+- El nombre es obligatorio y tiene una longitud máxima de 120 caracteres.
+- Los campos opcionales respetan sus límites de longitud.
+- El correo electrónico, cuando se proporciona, debe tener un formato válido.
+- El cliente debe pertenecer a la empresa activa.
+- La fecha de actualización se mantiene mediante el mecanismo `@PreUpdate`.
+
+Respuestas y errores:
+
+- `200 OK`: cliente actualizado correctamente.
+- `400 Bad Request`: datos inválidos.
+- `401 Unauthorized`: usuario no autenticado.
+- `404 Not Found`: cliente inexistente o perteneciente a otra empresa.
+
+#### Eliminación
+
+El endpoint `DELETE /api/v1/customers/{customerId}` permite eliminar un cliente de la empresa activa.
+
+Reglas de negocio:
+
+- El cliente debe pertenecer a la empresa activa.
+- No se permite eliminar clientes pertenecientes a otras empresas.
+- La operación se ejecuta dentro de una transacción.
+
+Respuestas y errores:
+
+- `204 No Content`: cliente eliminado correctamente.
+- `401 Unauthorized`: usuario no autenticado.
+- `404 Not Found`: cliente inexistente o perteneciente a otra empresa.
+
+Todas las operaciones de gestión de clientes respetan el aislamiento multiempresa mediante el contexto empresarial validado.
 
 #### Consulta de miembros
 
@@ -984,6 +1033,10 @@ El proyecto dispone de pruebas unitarias y de integración para:
 - Aislamiento multiempresa en los informes.
 - Validación de parámetros temporales y autenticación.
 - Exportación CSV.
+- Actualización de clientes.
+- Validación de los datos de actualización de clientes.
+- Eliminación de clientes.
+- Aislamiento multiempresa en actualización y eliminación de clientes.
 
 **Estado de las pruebas de Reports:**
 
@@ -993,12 +1046,13 @@ El proyecto dispone de pruebas unitarias y de integración para:
 
 **Estado de la suite completa:**
 
-- 94 pruebas ejecutadas correctamente.
+**Estado de la suite completa:**
+
+- 99 pruebas ejecutadas correctamente.
 - 0 fallos.
 - 0 errores.
 - 0 pruebas omitidas.
 - BUILD SUCCESS.
-Para ejecutar todas las pruebas desde `backend`:
 
 ```cmd
 mvnw.cmd test
@@ -1017,7 +1071,11 @@ Funcionalidades implementadas:
 - Comunicación autenticada con el backend.
 - Integración del dashboard con datos reales.
 - Listado y búsqueda de clientes.
-- Creación de clientes y actualización del listado tras guardar.
+- Creación de clientes.
+- Edición de clientes existentes.
+- Eliminación de clientes con confirmación previa.
+- Actualización del listado después de crear, modificar o eliminar clientes.
+- Gestión de estados de carga y errores en las operaciones CRUD.
 - Listado y búsqueda de ventas.
 - Creación de ventas con asociación opcional de clientes.
 - Consulta de detalles de ventas.
@@ -1061,6 +1119,9 @@ Funcionalidades implementadas:
 - Actualización del nombre de la empresa desde la interfaz.
 - Activación y desactivación de los módulos desde la interfaz.
 - Restricción visual de las acciones según el rol del usuario.
+- Creación de clientes desde el navegador.
+- Edición de datos de clientes y comprobación de su persistencia tras recargar la página.
+- Eliminación de clientes y comprobación de su desaparición del listado.
 
 **Build de producción:** validado correctamente mediante `npm run build`.
 
@@ -1073,7 +1134,7 @@ BizPulse mantiene una arquitectura de monolito modular dentro de un monorepo.
 Las funcionalidades actualmente integradas son:
 
 - Autenticación y contexto empresarial.
-- Gestión de clientes.
+- Gestión completa de clientes (CRUD).
 - Gestión de ventas.
 - Gestión de gastos.
 - Dashboard financiero.

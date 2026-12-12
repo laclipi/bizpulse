@@ -72,6 +72,17 @@ public class Customer {
         this.notes = notes;
     }
 
+    public void update(String name, String surname, String email,
+            String phone, String address, String taxId, String notes) {
+        this.name = name;
+        this.surname = surname;
+        this.email = email;
+        this.phone = phone;
+        this.address = address;
+        this.taxId = taxId;
+        this.notes = notes;
+    }
+
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
