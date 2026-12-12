@@ -12,6 +12,7 @@ import com.bizpulse.common.exception.ResourceNotFoundException;
 import com.bizpulse.customer.Customer;
 import com.bizpulse.customer.dto.CreateCustomerRequest;
 import com.bizpulse.customer.dto.CustomerResponse;
+import com.bizpulse.customer.dto.UpdateCustomerRequest;
 import com.bizpulse.customer.repository.CustomerRepository;
 import com.bizpulse.tenant.BusinessContext;
 
@@ -46,6 +47,37 @@ public class CustomerService {
                 request.notes());
 
         return toResponse(customerRepository.save(customer));
+    }
+
+    @Transactional
+    public CustomerResponse update(Long customerId, UpdateCustomerRequest request) {
+        Long businessId = getActiveBusinessId();
+
+        Customer customer = customerRepository
+                .findByIdAndBusinessId(customerId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+
+        customer.update(
+                request.name(),
+                request.surname(),
+                request.email(),
+                request.phone(),
+                request.address(),
+                request.taxId(),
+                request.notes());
+
+        return toResponse(customer);
+    }
+
+    @Transactional
+    public void delete(Long customerId) {
+        Long businessId = getActiveBusinessId();
+
+        Customer customer = customerRepository
+                .findByIdAndBusinessId(customerId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+
+        customerRepository.delete(customer);
     }
 
     @Transactional(readOnly = true)

@@ -1,7 +1,16 @@
 
 import { useCallback, useEffect, useState } from 'react'
-import { createCustomer, getCustomers } from '../services/customerService'
-import type { Customer, CreateCustomerRequest } from '../types/customer.types'
+import {
+  createCustomer,
+  deleteCustomer,
+  getCustomers,
+  updateCustomer,
+} from '../services/customerService'
+import type {
+  Customer,
+  CreateCustomerRequest,
+  UpdateCustomerRequest,
+} from '../types/customer.types'
 
 export function useCustomers() {
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -27,12 +36,46 @@ export function useCustomers() {
       setError(null)
 
       const newCustomer = await createCustomer(customer)
-
-      setCustomers((currentCustomers) => [...currentCustomers, newCustomer])
+      setCustomers((current) => [...current, newCustomer])
 
       return true
     } catch {
       setError('No se ha podido crear el cliente.')
+      return false
+    }
+  }
+
+  const editCustomer = async (
+    id: number,
+    customer: UpdateCustomerRequest,
+  ) => {
+    try {
+      setError(null)
+
+      const updatedCustomer = await updateCustomer(id, customer)
+
+      setCustomers((current) =>
+        current.map((item) => (item.id === id ? updatedCustomer : item)),
+      )
+
+      return true
+    } catch {
+      setError('No se ha podido actualizar el cliente.')
+      return false
+    }
+  }
+
+  const removeCustomer = async (id: number) => {
+    try {
+      setError(null)
+
+      await deleteCustomer(id)
+
+      setCustomers((current) => current.filter((item) => item.id !== id))
+
+      return true
+    } catch {
+      setError('No se ha podido eliminar el cliente.')
       return false
     }
   }
@@ -46,6 +89,8 @@ export function useCustomers() {
     loading,
     error,
     addCustomer,
+    editCustomer,
+    removeCustomer,
     refreshCustomers: fetchCustomers,
   }
 }
