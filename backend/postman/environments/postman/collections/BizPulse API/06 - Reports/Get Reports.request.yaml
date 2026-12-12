@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: http://localhost:8080/api/v1/reports?from=2026-12-01&to=2026-12-31
+method: GET
+headers:
+  X-Business-Id: "9"
+queryParams:
+  from: 2026-12-01
+  to: 2026-12-31
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 1000
