@@ -1,9 +1,12 @@
 
+
 import { useCallback, useEffect, useState } from 'react'
 import {
   createExpense,
+  deleteExpense,
   getExpenseCategories,
   getExpenses,
+  updateExpense,
 } from '../services/expenseService'
 import type {
   CreateExpenseRequest,
@@ -54,6 +57,45 @@ export function useExpenses() {
     }
   }
 
+  const editExpense = async (
+    id: number,
+    expense: CreateExpenseRequest,
+  ) => {
+    try {
+      setError(null)
+
+      const updatedExpense = await updateExpense(id, expense)
+
+      setExpenses((currentExpenses) =>
+        currentExpenses.map((currentExpense) =>
+          currentExpense.id === id ? updatedExpense : currentExpense,
+        ),
+      )
+
+      return true
+    } catch {
+      setError('No se ha podido actualizar el gasto.')
+      return false
+    }
+  }
+
+  const removeExpense = async (id: number) => {
+    try {
+      setError(null)
+
+      await deleteExpense(id)
+
+      setExpenses((currentExpenses) =>
+        currentExpenses.filter((expense) => expense.id !== id),
+      )
+
+      return true
+    } catch {
+      setError('No se ha podido eliminar el gasto.')
+      return false
+    }
+  }
+
   useEffect(() => {
     void fetchExpenses()
   }, [fetchExpenses])
@@ -64,6 +106,8 @@ export function useExpenses() {
     loading,
     error,
     addExpense,
+    editExpense,
+    removeExpense,
     refreshExpenses: fetchExpenses,
   }
 }

@@ -53,6 +53,9 @@ El frontend proporciona una interfaz para gestionar la actividad diaria de una e
 - Registro de gastos.
 - Selección de categorías.
 - Consulta de detalles.
+- Edición de gastos existentes.
+- Eliminación de gastos.
+- Actualización del listado y de los indicadores financieros tras crear, editar o eliminar gastos.
 
 ### Gestión del equipo
 - Listado de miembros de la empresa activa.
@@ -213,14 +216,12 @@ dist/
 
 Si no se define `VITE_API_URL`, la aplicación utiliza la dirección local predeterminada del backend.
 
-## Calidad y validación
-
 Se ha validado la integración funcional de las principales funcionalidades con el backend:
 
 - Autenticación y recuperación de sesión.
-- Gestión de clientes.
-- Gestión de ventas.
-- Gestión de gastos.
+- Gestión de clientes, incluyendo creación, edición y eliminación.
+- Gestión de ventas, incluyendo creación y cancelación.
+- Gestión de gastos, incluyendo creación, edición y eliminación.
 - Visualización del dashboard.
 - Gestión de miembros y roles.
 - Configuración empresarial.

@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 2.5  
+**Versión:** 2.6  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -190,14 +190,14 @@ La ruta `/sales` está integrada en la configuración de navegación de la aplic
 
 ### Módulo de gastos
 
-El módulo `features/expenses` implementa la gestión de gastos desde el frontend y consume la API REST de gastos y categorías.
+El módulo `features/expenses` implementa la gestión completa de gastos desde el frontend y consume la API REST de gastos y categorías.
 
 Sus responsabilidades se distribuyen entre:
 
-- `expense.types.ts`: contratos TypeScript para gastos, categorías y solicitudes de creación.
+- `expense.types.ts`: contratos TypeScript para gastos, categorías y solicitudes de creación y actualización.
 - `expenseService.ts`: comunicación con los endpoints de gastos y categorías.
-- `useExpenses.ts`: carga de gastos y categorías, gestión del estado y creación de gastos.
-- `ExpensesPage.tsx`: presentación del listado, indicadores, búsqueda, formulario de creación y detalles.
+- `useExpenses.ts`: carga de gastos y categorías, gestión del estado y operaciones CRUD.
+- `ExpensesPage.tsx`: presentación del listado, indicadores, búsqueda, formulario de creación y edición, detalles y acciones sobre los gastos.
 
 La página permite:
 
@@ -206,11 +206,13 @@ La página permite:
 - Buscar gastos por descripción, categoría, importe o fecha.
 - Crear gastos asociados a una categoría existente.
 - Consultar los detalles de un gasto seleccionado.
-- Actualizar el listado y los indicadores después de crear un gasto.
+- Editar gastos existentes.
+- Eliminar gastos.
+- Actualizar el listado y los indicadores después de crear, modificar o eliminar un gasto.
 
 Los indicadores muestran el importe total de los gastos y el número de registros cargados.
 
-La edición y eliminación de gastos no están disponibles en esta versión.
+Las operaciones de modificación y eliminación están limitadas a la empresa activa. El backend comprueba la pertenencia del gasto antes de permitir cualquier modificación o eliminación.
 
 La ruta `/expenses` está integrada en la configuración de rutas de la aplicación.
 
@@ -782,13 +784,49 @@ La cancelación conserva el registro de la venta y modifica su estado, sin elimi
 - `POST /api/v1/expenses` — Crear un gasto.
 - `GET /api/v1/expenses` — Listar los gastos de la empresa activa.
 - `GET /api/v1/expenses/{expenseId}` — Consultar un gasto.
+- `PUT /api/v1/expenses/{expenseId}` — Actualizar un gasto.
+- `DELETE /api/v1/expenses/{expenseId}` — Eliminar un gasto.
 - `GET /api/v1/expense-categories` — Consultar el catálogo compartido de categorías.
+
+#### Creación y consulta
 
 Cada gasto debe estar asociado a una categoría existente y a la empresa activa.
 
 Los importes deben ser mayores que cero y las fechas y descripciones son obligatorias.
 
-Las consultas y operaciones sobre gastos se limitan a la empresa activa. Los registros pertenecientes a otras empresas no son accesibles.
+#### Actualización
+
+El endpoint `PUT /api/v1/expenses/{expenseId}` permite actualizar los datos de un gasto existente.
+
+El cuerpo de la petición contiene:
+
+- `categoryId`: identificador de la categoría.
+- `description`: descripción obligatoria.
+- `amount`: importe positivo.
+- `expenseDate`: fecha del gasto.
+
+El gasto debe pertenecer a la empresa activa y la categoría debe existir.
+
+Respuestas y errores:
+
+- `200 OK`: gasto actualizado correctamente.
+- `400 Bad Request`: datos inválidos.
+- `401 Unauthorized`: usuario no autenticado.
+- `404 Not Found`: gasto inexistente o perteneciente a otra empresa, o categoría inexistente.
+
+#### Eliminación
+
+El endpoint `DELETE /api/v1/expenses/{expenseId}` permite eliminar un gasto de la empresa activa.
+
+La operación se ejecuta dentro de una transacción y no permite eliminar gastos pertenecientes a otras empresas.
+
+Respuestas y errores:
+
+- `204 No Content`: gasto eliminado correctamente.
+- `401 Unauthorized`: usuario no autenticado.
+- `404 Not Found`: gasto inexistente o perteneciente a otra empresa.
+
+Todas las operaciones de gestión de gastos respetan el aislamiento multiempresa mediante el contexto empresarial validado.
 
 El catálogo de categorías es compartido y de solo lectura desde la API actual.
 
@@ -1004,9 +1042,10 @@ El proyecto dispone de pruebas unitarias y de integración para:
 - Cancelación de ventas.
 - Asociación de clientes y ventas dentro de la misma empresa.
 - Creación, consulta y listado de gastos.
+- Actualización y eliminación de gastos.
 - Catálogo de categorías de gastos.
-- Validación de importes y categorías.
-- Aislamiento multiempresa para gastos.
+- Validación de importes, categorías y datos de actualización.
+- Aislamiento multiempresa para gastos, incluida su actualización y eliminación.
 - Gestión centralizada de errores mediante `GlobalExceptionHandler`.
 - Endpoint de dashboard.
 - Cálculos financieros, exclusión de ventas canceladas y filtros por fechas.
@@ -1044,11 +1083,15 @@ El proyecto dispone de pruebas unitarias y de integración para:
 - 0 fallos.
 - 0 errores.
 
-**Estado de la suite completa:**
+**Estado de las pruebas de gastos (F18):**
+
+- 16 pruebas de integración específicas ejecutadas correctamente.
+- 0 fallos.
+- 0 errores.
 
 **Estado de la suite completa:**
 
-- 99 pruebas ejecutadas correctamente.
+- 105 pruebas ejecutadas correctamente.
 - 0 fallos.
 - 0 errores.
 - 0 pruebas omitidas.
@@ -1083,9 +1126,11 @@ Funcionalidades implementadas:
 - Actualización de los indicadores de ingresos y número de ventas tras las operaciones.
 - Listado y búsqueda de gastos.
 - Consulta del catálogo de categorías.
-- Creación de gastos y actualización del listado tras guardar.
-- Visualización de detalles de gastos.
-- Actualización de los indicadores de gastos tras la creación.
+- Creación de gastos.
+- Consulta de detalles de gastos.
+- Edición de gastos existentes.
+- Eliminación de gastos.
+- Actualización del listado y los indicadores de gastos tras las operaciones.
 - Listado de miembros de la empresa activa.
 - Incorporación de usuarios existentes mediante email.
 - Modificación de roles entre `ADMIN` y `EMPLOYEE`.
@@ -1122,6 +1167,10 @@ Funcionalidades implementadas:
 - Creación de clientes desde el navegador.
 - Edición de datos de clientes y comprobación de su persistencia tras recargar la página.
 - Eliminación de clientes y comprobación de su desaparición del listado.
+- Creación de gastos desde el navegador.
+- Consulta de detalles de gastos.
+- Edición de gastos y comprobación de su actualización.
+- Eliminación de gastos y comprobación de su desaparición del listado.
 
 **Build de producción:** validado correctamente mediante `npm run build`.
 
@@ -1136,7 +1185,7 @@ Las funcionalidades actualmente integradas son:
 - Autenticación y contexto empresarial.
 - Gestión completa de clientes (CRUD).
 - Gestión de ventas.
-- Gestión de gastos.
+- Gestión completa de gastos (CRUD).
 - Dashboard financiero.
 - Informes financieros.
 - Gestión de miembros y roles.

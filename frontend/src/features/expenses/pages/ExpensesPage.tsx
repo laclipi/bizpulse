@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CalendarDays, CircleDollarSign, Plus, Search, Receipt, Tag, X } from 'lucide-react'
+import {
+  CalendarDays,
+  CircleDollarSign,
+  Plus,
+  Search,
+  Receipt,
+  Tag,
+  X,
+  Pencil,
+  Trash2,
+} from 'lucide-react'
 import Card from '../../../components/ui/Card'
 import Button from '../../../components/ui/Button'
 import Input from '../../../components/ui/Input'
@@ -27,20 +37,24 @@ const formatCurrency = (amount: number) =>
     currency: 'EUR',
   }).format(amount)
 
+const emptyForm: CreateExpenseRequest = {
+  categoryId: 0,
+  description: '',
+  amount: 0,
+  expenseDate: getToday(),
+}
+
 function ExpensesPage() {
-  const { expenses, categories, loading, error, addExpense } = useExpenses()
+  const { expenses, categories, loading, error, addExpense, editExpense, removeExpense } =
+    useExpenses()
 
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
   const [selectedExpenseId, setSelectedExpenseId] = useState<number | null>(null)
+  const [editingExpenseId, setEditingExpenseId] = useState<number | null>(null)
 
-  const [formData, setFormData] = useState<CreateExpenseRequest>({
-    categoryId: 0,
-    description: '',
-    amount: 0,
-    expenseDate: getToday(),
-  })
+  const [formData, setFormData] = useState<CreateExpenseRequest>(emptyForm)
 
   const selectedExpense = expenses.find((expense) => expense.id === selectedExpenseId)
 
@@ -62,6 +76,48 @@ function ExpensesPage() {
 
   const totalExpenses = expenses.reduce((total, expense) => total + expense.amount, 0)
 
+  const resetForm = () => {
+    setFormData({
+      ...emptyForm,
+      expenseDate: getToday(),
+    })
+    setEditingExpenseId(null)
+    setShowForm(false)
+  }
+
+  const handleEdit = () => {
+    if (!selectedExpense) return
+
+    setFormData({
+      categoryId: selectedExpense.categoryId,
+      description: selectedExpense.description,
+      amount: selectedExpense.amount,
+      expenseDate: selectedExpense.expenseDate,
+    })
+
+    setEditingExpenseId(selectedExpense.id)
+    setShowForm(true)
+    setSelectedExpenseId(null)
+  }
+
+  const handleDelete = async () => {
+    if (!selectedExpense) return
+
+    const confirmed = window.confirm(
+      `¿Seguro que quieres eliminar el gasto "${selectedExpense.description}"?`,
+    )
+
+    if (!confirmed) return
+
+    setSaving(true)
+    const success = await removeExpense(selectedExpense.id)
+    setSaving(false)
+
+    if (success) {
+      setSelectedExpenseId(null)
+    }
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
@@ -76,23 +132,22 @@ function ExpensesPage() {
 
     setSaving(true)
 
-    const success = await addExpense({
+    const request: CreateExpenseRequest = {
       categoryId: Number(formData.categoryId),
       description: formData.description.trim(),
       amount: Number(formData.amount),
       expenseDate: formData.expenseDate,
-    })
+    }
+
+    const success =
+      editingExpenseId !== null
+        ? await editExpense(editingExpenseId, request)
+        : await addExpense(request)
 
     setSaving(false)
 
     if (success) {
-      setFormData({
-        categoryId: 0,
-        description: '',
-        amount: 0,
-        expenseDate: getToday(),
-      })
-      setShowForm(false)
+      resetForm()
     }
   }
 
@@ -112,7 +167,17 @@ function ExpensesPage() {
           </p>
         </div>
 
-        <Button onClick={() => setShowForm((current) => !current)}>
+        <Button
+          onClick={() => {
+            if (showForm) {
+              resetForm()
+            } else {
+              setFormData({ ...emptyForm, expenseDate: getToday() })
+              setEditingExpenseId(null)
+              setShowForm(true)
+            }
+          }}
+        >
           {showForm ? <X size={17} /> : <Plus size={17} />}
           {showForm ? 'Close form' : 'New expense'}
         </Button>
@@ -157,12 +222,18 @@ function ExpensesPage() {
         </Card>
       </div>
 
-      {/* New expense form */}
+      {/* Create / edit expense form */}
       {showForm && (
         <Card padding="lg">
           <div className="mb-6">
-            <h3 className="text-lg font-semibold text-ink">New expense</h3>
-            <p className="mt-1 text-sm text-ink/50">Register a new expense for your business.</p>
+            <h3 className="text-lg font-semibold text-ink">
+              {editingExpenseId !== null ? 'Edit expense' : 'New expense'}
+            </h3>
+            <p className="mt-1 text-sm text-ink/50">
+              {editingExpenseId !== null
+                ? 'Update the expense information.'
+                : 'Register a new expense for your business.'}
+            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -246,7 +317,7 @@ function ExpensesPage() {
             </div>
 
             <div className="flex flex-wrap justify-end gap-3 border-t border-ink/10 pt-5">
-              <Button variant="secondary" onClick={() => setShowForm(false)}>
+              <Button variant="secondary" onClick={resetForm}>
                 Cancel
               </Button>
 
@@ -256,10 +327,11 @@ function ExpensesPage() {
                   saving ||
                   !formData.categoryId ||
                   !formData.description.trim() ||
-                  formData.amount <= 0
+                  formData.amount <= 0 ||
+                  !formData.expenseDate
                 }
               >
-                {saving ? 'Saving...' : 'Save expense'}
+                {saving ? 'Saving...' : editingExpenseId !== null ? 'Save changes' : 'Save expense'}
               </Button>
             </div>
           </form>
@@ -422,6 +494,18 @@ function ExpensesPage() {
                 {formatCurrency(selectedExpense.amount)}
               </p>
             </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-ink/10 pt-5">
+            <Button variant="secondary" disabled={saving} onClick={handleEdit}>
+              <Pencil size={16} />
+              Edit
+            </Button>
+
+            <Button variant="secondary" disabled={saving} onClick={handleDelete}>
+              <Trash2 size={16} />
+              {saving ? 'Deleting...' : 'Delete'}
+            </Button>
           </div>
         </Card>
       )}
