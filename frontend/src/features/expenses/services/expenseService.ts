@@ -31,3 +31,16 @@ export const createExpense = async (
 
   return response.data
 }
+
+export const updateExpense = async (
+  id: number,
+  expense: CreateExpenseRequest,
+): Promise<Expense> => {
+  const response = await api.put<Expense>(`/expenses/${id}`, expense)
+
+  return response.data
+}
+
+export const deleteExpense = async (id: number): Promise<void> => {
+  await api.delete(`/expenses/${id}`)
+}

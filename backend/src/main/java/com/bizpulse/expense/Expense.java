@@ -66,6 +66,17 @@ public class Expense {
         createdAt = LocalDateTime.now();
     }
 
+    public void update(
+            ExpenseCategory category,
+            String description,
+            BigDecimal amount,
+            LocalDate expenseDate) {
+        this.category = category;
+        this.description = description;
+        this.amount = amount;
+        this.expenseDate = expenseDate;
+    }
+
     public Long getId() {
         return id;
     }

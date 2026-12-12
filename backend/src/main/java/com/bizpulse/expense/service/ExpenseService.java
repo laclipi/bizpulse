@@ -1,3 +1,4 @@
+
 package com.bizpulse.expense.service;
 
 import java.util.List;
@@ -13,6 +14,7 @@ import com.bizpulse.expense.ExpenseCategory;
 import com.bizpulse.expense.dto.CreateExpenseRequest;
 import com.bizpulse.expense.dto.ExpenseCategoryResponse;
 import com.bizpulse.expense.dto.ExpenseResponse;
+import com.bizpulse.expense.dto.UpdateExpenseRequest;
 import com.bizpulse.expense.repository.ExpenseCategoryRepository;
 import com.bizpulse.expense.repository.ExpenseRepository;
 import com.bizpulse.tenant.BusinessContext;
@@ -72,6 +74,37 @@ public class ExpenseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
 
         return ExpenseResponse.from(expense);
+    }
+
+    @Transactional
+    public ExpenseResponse update(Long expenseId, UpdateExpenseRequest request) {
+        Long businessId = getActiveBusinessId();
+
+        Expense expense = expenseRepository
+                .findByIdAndBusinessId(expenseId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+
+        ExpenseCategory category = categoryRepository.findById(request.categoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Expense category not found"));
+
+        expense.update(
+                category,
+                request.description(),
+                request.amount(),
+                request.expenseDate());
+
+        return ExpenseResponse.from(expense);
+    }
+
+    @Transactional
+    public void delete(Long expenseId) {
+        Long businessId = getActiveBusinessId();
+
+        Expense expense = expenseRepository
+                .findByIdAndBusinessId(expenseId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+
+        expenseRepository.delete(expense);
     }
 
     @Transactional(readOnly = true)

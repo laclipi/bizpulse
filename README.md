@@ -164,11 +164,15 @@ The sales management feature supports:
 
 The expense management feature supports:
 
-- Listing and searching expenses.
+- Listing and searching expenses belonging to the active business.
 - Retrieving the shared expense category catalog.
 - Creating expenses.
 - Viewing expense details.
-- Updating the displayed expense information after creation.
+- Editing existing expenses, including their category, description, amount and date.
+- Deleting expenses.
+- Refreshing the expense list and financial indicators after creating, updating or deleting expenses.
+
+All expense operations are scoped to the active business and integrated with the backend REST API.
 
 ### Reports
 
@@ -525,11 +529,15 @@ All expense endpoints require authentication and an active business context.
 
 ### Expense endpoints
 
+Base path: `/api/v1/expenses`
+
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | POST | `/api/v1/expenses` | Business member | Create an expense |
 | GET | `/api/v1/expenses` | Business member | List expenses belonging to the active business |
 | GET | `/api/v1/expenses/{expenseId}` | Business member | Retrieve an expense by ID within the active business |
+| PUT | `/api/v1/expenses/{expenseId}` | Business member | Update an existing expense |
+| DELETE | `/api/v1/expenses/{expenseId}` | Business member | Delete an expense |
 | GET | `/api/v1/expense-categories` | Authenticated business member | Retrieve the shared expense category catalog |
 
 ### Available expense categories
