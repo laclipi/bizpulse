@@ -8,6 +8,7 @@ import SalesPage from './features/sales/pages/SalesPage'
 import ExpensesPage from './features/expenses/pages/ExpensesPage'
 import TeamPage from './features/team/pages/TeamPage'
 import SettingsPage from './features/settings/pages/SettingsPage'
+import ReportsPage from './features/reports/pages/ReportsPage'
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth()
@@ -29,6 +30,7 @@ function ProtectedRoutes() {
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/sales" element={<SalesPage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>

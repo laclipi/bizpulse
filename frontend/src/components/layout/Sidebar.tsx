@@ -7,6 +7,7 @@ import {
   Receipt,
   Settings,
   ChevronRight,
+  ChartNoAxesCombined,
 } from 'lucide-react'
 
 const navigation = [
@@ -14,6 +15,7 @@ const navigation = [
   { label: 'Customers', path: '/customers', icon: Users },
   { label: 'Sales', path: '/sales', icon: ShoppingCart },
   { label: 'Expenses', path: '/expenses', icon: Receipt },
+  { label: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
   { label: 'Team', path: '/team', icon: UsersRound },
 ]
 
