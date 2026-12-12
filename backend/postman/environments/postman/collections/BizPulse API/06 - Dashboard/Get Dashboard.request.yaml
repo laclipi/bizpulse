@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/dashboard"
+method: GET
+headers:
+  X-Business-Id: "{{businessId}}"
+order: 1000

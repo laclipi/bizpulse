@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 2.3  
+**Versión:** 2.4  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -217,7 +217,7 @@ Sus responsabilidades se distribuyen entre:
 
 - `report.types.ts`: contratos TypeScript para la respuesta de los informes y sus datos agregados.
 - `reportService.ts`: comunicación con los endpoints de informes y exportación CSV.
-- `useReports.ts`: gestión de filtros, carga de informes y estado de la exportación.
+- `useReport.ts`: gestión de filtros, carga de informes y estado de la exportación.
 - `ReportsPage.tsx`: presentación de indicadores financieros, gráficos y controles de consulta.
 
 La interfaz permite:
@@ -911,7 +911,7 @@ El módulo `features/reports` separa las responsabilidades:
 
 - `reportService.ts`: comunicación con los endpoints de informes y exportación CSV.
 - `report.types.ts`: contratos TypeScript de los datos financieros.
-- `useReports.ts`: gestión de filtros, carga de datos y estado de exportación.
+- `useReport.ts`: gestión de filtros, carga de datos y estado de exportación.
 - `ReportsPage.tsx`: presentación de indicadores, gráficos y controles de consulta.
 
 La interfaz consume `GET /api/v1/reports` para recuperar los datos financieros agregados.
@@ -991,8 +991,13 @@ El proyecto dispone de pruebas unitarias y de integración para:
 - 0 fallos.
 - 0 errores.
 
-La suite completa contaba con 85 pruebas superadas antes de incorporar las pruebas de Reports. La ejecución completa posterior a su incorporación queda pendiente de validación.
+**Estado de la suite completa:**
 
+- 94 pruebas ejecutadas correctamente.
+- 0 fallos.
+- 0 errores.
+- 0 pruebas omitidas.
+- BUILD SUCCESS.
 Para ejecutar todas las pruebas desde `backend`:
 
 ```cmd
@@ -1036,6 +1041,14 @@ Funcionalidades implementadas:
 - Indicadores financieros y visualizaciones de evolución mensual y gastos por categoría.
 - Filtros de fechas.
 - Integración de la descarga de informes en CSV.
+
+**Validaciones de Reports:**
+
+- Build de producción satisfactorio mediante `npm run build`.
+- Consulta de informes financieros desde el frontend.
+- Visualización de indicadores y gráficos.
+- Aplicación de filtros por fechas.
+- Exportación y descarga funcional del informe en CSV.
 
 **Validaciones realizadas:**
 

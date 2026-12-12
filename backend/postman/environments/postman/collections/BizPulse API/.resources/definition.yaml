@@ -3,6 +3,10 @@ description: Colección oficial de pruebas de la API REST de BizPulse.
 variables:
   baseUrl: http://localhost:8080
   accessToken: ""
+  businessId: ""
+  customerId: ""
+  saleId: ""
+  expenseId: ""
 auth:
   - id: 98ac4a2e-9a9a-4033-b79d-45c06757391a
     type: bearer

@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/dashboard?from=2026-12-01&to=2026-12-31"
+method: GET
+headers:
+  X-Business-Id: "{{businessId}}"
+queryParams:
+  from: 2026-12-01
+  to: 2026-12-31
+order: 2000
