@@ -9,7 +9,7 @@ The goal is to provide a clear, practical and extensible tool to help business o
 ## Project goals
 
 - Manage customers, sales and expenses.
-- Monitor business performance through a dashboard with key metrics and charts.
+- Monitor business performance through dashboards and financial reports.
 - Support multiple businesses per user.
 - Provide role-based access control for each business.
 - Enable modules independently as the platform evolves.
@@ -17,17 +17,21 @@ The goal is to provide a clear, practical and extensible tool to help business o
 
 ## MVP features
 
-- User registration and authentication.
+- User registration and JWT authentication.
 - Business creation and membership management.
 - Business selection and switching.
 - Role-based permissions.
 - Customer management.
 - Sales management, including sale cancellation.
 - Expense management with predefined categories.
-- Dashboard with KPIs, charts and date filters.
+- Financial dashboard with KPIs, charts and date filters.
+- Financial reports with monthly breakdowns and expense categories.
+- CSV export for financial reports.
+- Reports interface with financial indicators, charts, date filters and CSV download.
 - Team management: list members, add existing users, update roles and remove members.
+- Business settings and module management.
 - Frontend authentication and protected routes.
-- Dashboard connected to real backend data.
+- Frontend integration with real backend data.
 
 ## Technology stack
 
@@ -85,24 +89,19 @@ frontend/src/
 │   └── ui/
 ├── features/
 │   ├── auth/
-│   │   ├── context/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   └── types/
 │   ├── dashboard/
-│   │   ├── hooks/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   └── types/
-│   └── team/
-│       ├── hooks/
-│       ├── pages/
-│       ├── services/
-│       └── types/
+│   ├── customers/
+│   ├── sales/
+│   ├── expenses/
+│   ├── reports/
+│   ├── team/
+│   └── settings/
 ├── lib/
 ├── App.tsx
 └── main.tsx
 ```
+
+Each feature separates its pages, services, hooks and TypeScript types where applicable.
 
 ### Authentication
 
@@ -142,6 +141,55 @@ The response contains:
 
 The frontend uses Recharts for financial data visualization.
 
+### Customer management
+
+The customer management feature supports:
+
+- Listing customers belonging to the active business.
+- Searching by name, surname, email or phone.
+- Creating new customers.
+- Refreshing the customer list after creation.
+
+### Sales management
+
+The sales management feature supports:
+
+- Listing and searching sales.
+- Creating sales with an optional customer association.
+- Viewing sale details.
+- Cancelling completed sales.
+- Updating the displayed financial information after operations.
+
+### Expense management
+
+The expense management feature supports:
+
+- Listing and searching expenses.
+- Retrieving the shared expense category catalog.
+- Creating expenses.
+- Viewing expense details.
+- Updating the displayed expense information after creation.
+
+### Reports
+
+The Reports page provides a financial overview based on the dedicated Reports REST API.
+
+It supports:
+
+- Selecting a custom reporting period through start and end date filters.
+- Displaying total revenue, total expenses and net profit.
+- Displaying average ticket and completed sales count.
+- Visualizing monthly revenue, expenses and net profit.
+- Comparing financial performance across months.
+- Displaying an expense breakdown by category.
+- Exporting the selected report as a CSV file.
+
+The page uses Recharts for financial data visualization and retrieves report data from `GET /api/v1/reports`.
+
+CSV downloads use `GET /api/v1/reports/export` and respect the currently selected date range.
+
+All report information is scoped to the active business through the existing business context.
+
 ### Team management
 
 The team management page is available at `/team` for authenticated business members.
@@ -160,6 +208,17 @@ Frontend actions follow the business role permissions:
 - **EMPLOYEE:** view members only.
 
 The backend remains responsible for enforcing authorization and business isolation.
+
+### Business settings
+
+The settings feature allows users to:
+
+- View information about the active business.
+- Update the business name.
+- Retrieve the available business modules.
+- Activate and deactivate modules according to role permissions.
+
+Changes to the business name and module configuration are restricted to the OWNER role.
 
 ## Authentication
 
@@ -361,8 +420,6 @@ A sale contains:
 
 All sales endpoints require authentication and an active business context.
 
-The active business is selected through the `X-Business-Id` header. Sales queries and operations are always scoped to the active business.
-
 ### Sale endpoints
 
 Base path: `/api/v1/sales`
@@ -446,7 +503,7 @@ Cancelling an already cancelled sale leaves its status unchanged.
 - Cross-business sale access and cancellation are prevented at service and repository level.
 - Database constraints protect customer-business relationships.
 
-Only `COMPLETED` sales count as revenue for dashboard calculations.
+Only `COMPLETED` sales count as revenue for dashboard and report calculations.
 
 ## Expense management
 
@@ -465,8 +522,6 @@ An expense contains:
 Expense categories are stored in a shared catalog and are available to all businesses. The catalog is initially populated through Flyway database migrations.
 
 All expense endpoints require authentication and an active business context.
-
-The active business is selected through the `X-Business-Id` header. Expense queries and operations are always scoped to the active business.
 
 ### Expense endpoints
 
@@ -542,7 +597,7 @@ Authorization: Bearer <accessToken>
 X-Business-Id: 9
 ```
 
-Returns the shared expense category catalog, ordered alphabetically by name.
+Returns the shared expense category catalog.
 
 ### Expense validation and isolation
 
@@ -557,8 +612,6 @@ Returns the shared expense category catalog, ordered alphabetically by name.
 ## Dashboard
 
 BizPulse provides a financial dashboard with aggregated business metrics and daily financial data.
-
-The dashboard is available through a business-scoped REST API. All financial calculations are restricted to the active business.
 
 ### Dashboard endpoint
 
@@ -607,36 +660,7 @@ The `dailyData` collection contains a daily breakdown with:
 - `expenses`
 - `profit`
 
-Every date in the selected period is included, even when no financial movements occurred on that day. Missing values are represented as `0.00`.
-
-### Dashboard response structure
-
-The response contains the selected date range, an aggregated summary and the daily financial series.
-
-```json
-{
-  "from": "2026-12-01",
-  "to": "2026-12-31",
-  "summary": {
-    "totalRevenue": 0,
-    "totalExpenses": 850.50,
-    "netProfit": -850.50,
-    "averageTicket": 0,
-    "totalSales": 0,
-    "totalCustomers": 1
-  },
-  "dailyData": [
-    {
-      "date": "2026-12-09",
-      "revenue": 0,
-      "expenses": 850.50,
-      "profit": -850.50
-    }
-  ]
-}
-```
-
-The example illustrates the response structure and sample values, not a fixed dataset.
+Every date in the selected period is included, even when no financial movements occurred on that day.
 
 ### Dashboard calculations and isolation
 
@@ -647,11 +671,111 @@ The example illustrates the response structure and sample values, not a fixed da
 - Financial information is always scoped to the active business.
 - Customer count represents all customers belonging to the active business, independently of the selected date range.
 
+## Financial reports
+
+BizPulse provides a dedicated backend API and frontend interface for financial reports.
+
+Reports reuse the existing sales and expense data. They do not introduce additional database entities or persisted report records.
+
+### Reports endpoint
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/reports` | Business member | Retrieve financial reports for a selected period |
+| GET | `/api/v1/reports/export` | Business member | Export financial reports as CSV |
+
+Both endpoints require the `from` and `to` query parameters in `YYYY-MM-DD` format and an active business context.
+
+Example request:
+
+```http
+GET /api/v1/reports?from=2026-12-01&to=2026-12-31
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+### Financial summary
+
+The report summary includes:
+
+- `totalRevenue`: Total revenue from completed sales.
+- `totalExpenses`: Total expenses.
+- `netProfit`: Revenue minus expenses.
+- `averageTicket`: Average completed sale amount.
+- `totalSales`: Number of completed sales.
+
+Cancelled sales are excluded from financial calculations.
+
+### Monthly breakdown
+
+The `monthlyData` collection provides:
+
+- Year and month.
+- Revenue.
+- Expenses.
+- Net profit.
+- Number of completed sales.
+
+Months without movements are included with zero values.
+
+### Expense categories
+
+The `expensesByCategory` collection provides:
+
+- Category name.
+- Total amount.
+- Percentage of total expenses for the selected period.
+
+Categories are ordered by descending expense amount.
+
+### CSV export
+
+The export endpoint returns a UTF-8 CSV file containing three sections:
+
+1. Financial summary.
+2. Monthly financial breakdown.
+3. Expenses by category.
+
+Example request:
+
+```http
+GET /api/v1/reports/export?from=2026-12-01&to=2026-12-31
+Authorization: Bearer <accessToken>
+X-Business-Id: 9
+```
+
+The response is provided as a downloadable file named `bizpulse-reports.csv`.
+
+The export uses the same calculations as the JSON report and does not persist report results.
+
+### Reports frontend
+
+The Reports page integrates with the backend reporting endpoints and provides:
+
+- Financial KPI cards for revenue, expenses, net profit, average ticket and completed sales.
+- Date-range filters to select the reporting period.
+- Monthly charts comparing revenue, expenses and net profit.
+- Expense category visualization.
+- CSV download for the currently selected period.
+- Loading and error states when retrieving report data.
+
+The frontend uses Recharts for data visualization and the centralized Axios client for API communication.
+
+### Reports validation and isolation
+
+- Both date parameters are mandatory.
+- The start date cannot be later than the end date.
+- All report queries are scoped to the active business.
+- Cancelled sales are excluded from revenue and sales metrics.
+- CSV fields are escaped and potentially dangerous spreadsheet formula prefixes are sanitized.
+
+**Backend:** Financial reporting, date filtering, business isolation and CSV export are implemented and covered by integration tests.
+
+**Frontend:** Reports interface, financial indicators, charts, date filters and CSV download integration are included in the application.
+
 ## Team management
 
 BizPulse provides business membership management through a business-scoped REST API.
-
-All team operations require authentication and an active business context. Membership operations are restricted to the active business.
 
 ### Team endpoints
 
@@ -687,6 +811,39 @@ Base path: `/api/v1/businesses/members`
 
 The frontend exposes the corresponding actions through the team management page at `/team`. Backend authorization remains authoritative.
 
+## Business settings and modules
+
+BizPulse allows business owners to manage basic business information and module availability.
+
+### Business endpoints
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/businesses/{businessId}` | Business member | Retrieve business information |
+| PATCH | `/api/v1/businesses/{businessId}` | OWNER | Update business information |
+
+The business update operation allows the OWNER to change the business name.
+
+### Business module endpoints
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/businesses/{businessId}/modules` | Business member | Retrieve available modules and their status |
+| PATCH | `/api/v1/businesses/{businessId}/modules/{moduleCode}` | OWNER | Enable or disable a business module |
+
+The module catalog is shared, while each business has its own module configuration.
+
+The initial module catalog includes:
+
+- `CUSTOMERS`
+- `SALES`
+- `EXPENSES`
+- `DASHBOARD`
+
+Module activation records the activation date. When a module is disabled, its `activatedAt` value is set to `null`.
+
+The backend validates business membership and role permissions before allowing changes.
+
 ## Error handling
 
 The API uses structured `ProblemDetail` responses for handled errors.
@@ -694,7 +851,7 @@ The API uses structured `ProblemDetail` responses for handled errors.
 | HTTP status | Error code | Description |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Request validation failed |
-| 400 | `INVALID_REQUEST` | Invalid dashboard date range or incomplete date filters |
+| 400 | `INVALID_REQUEST` | Invalid request parameters or date range |
 | 401 | `INVALID_CREDENTIALS` | Invalid login credentials |
 | 404 | `RESOURCE_NOT_FOUND` | Requested resource does not exist or is not accessible within the active business |
 | 409 | `EMAIL_ALREADY_EXISTS` | Email address is already registered |
@@ -748,9 +905,7 @@ Flyway manages database migrations and Hibernate validates the resulting schema.
 
 ### 3. Start the frontend
 
-From the `frontend` directory:
-
-Install dependencies:
+From the `frontend` directory, install dependencies:
 
 ```bash
 npm install
@@ -762,7 +917,7 @@ Start the development server:
 npm run dev
 ```
 
-The frontend is available at `http://localhost:5173`.
+The frontend is available at the local Vite development URL.
 
 The development environment uses:
 
@@ -778,7 +933,12 @@ npm run build
 
 ### CORS
 
-The backend allows development requests from `http://localhost:5173`, including the Authorization and X-Business-Id headers.
+The backend allows development requests from:
+
+- `http://localhost:5173`
+- `http://localhost:5174`
+
+The allowed request headers include Authorization, Content-Type and X-Business-Id.
 
 For deployment, configure the allowed frontend origins according to the target environment.
 
@@ -786,32 +946,19 @@ For deployment, configure the allowed frontend origins according to the target e
 
 The Postman collection is versioned through the project's Git synchronization workflow.
 
-The collection includes:
+The collection includes requests for:
 
-- Register
-- Login
-- Get Current User
-- Get My Businesses
-- Get Business
-- Customer management (`03 - Customers`):
-  - Create Customer
-  - Get Customers
-  - Get Customer By ID
-- Sales management (`04 - Sales`):
-  - Create Sale
-  - Get Sales
-  - Get Sale By Id
-  - Cancel Sale
-- Expense management (`05 - Expenses`):
-  - Create Expense
-  - Get Expense Categories
-  - Get Expenses
-  - Get Expense By Id
-- Dashboard (`06 - Dashboard`):
-  - Get Dashboard
-  - Get Dashboard By Date Range
+- Authentication and user information.
+- Business information and configuration.
+- Customer management.
+- Sales management.
+- Expense management and categories.
+- Dashboard queries.
+- Team and membership management.
+- Business module configuration.
+- Financial reports and CSV export.
 
-The Login request returns a JWT access token. Authenticated requests use the token in Bearer authentication.
+Authenticated requests use the JWT access token returned by Login.
 
 The active business is selected using the `businessId` collection or environment variable, sent through the `X-Business-Id` header.
 
@@ -857,7 +1004,6 @@ Customer management is implemented, including:
 - Customer retrieval by ID.
 - Request validation.
 - Cross-business customer isolation.
-- Structured error responses.
 - Automated integration tests.
 
 Sales management is implemented, including:
@@ -901,6 +1047,26 @@ Team and membership management is implemented, including:
 - Active-business isolation.
 - Automated integration tests.
 
+Business settings and module management are implemented, including:
+
+- Business information retrieval.
+- Business name updates.
+- Module catalog retrieval.
+- Per-business module activation and deactivation.
+- OWNER authorization and business isolation.
+
+Financial reports backend is implemented, including:
+
+- Financial summary calculations.
+- Monthly revenue, expenses and net profit.
+- Completed sales count and average ticket.
+- Expense breakdown by category.
+- Date-range filtering.
+- Exclusion of cancelled sales.
+- Active-business data isolation.
+- CSV export with UTF-8 encoding.
+- Automated integration tests.
+
 ### Frontend
 
 The frontend foundation and backend integration are implemented, including:
@@ -916,24 +1082,39 @@ The frontend foundation and backend integration are implemented, including:
 - Protected application routes.
 - Dashboard integration with real backend data.
 - Financial metrics and chart visualization.
-- Team management page.
-- Business member listing.
-- Adding existing users by email.
+- Customer listing, search and creation.
+- Sales listing, search, creation and cancellation.
+- Sale details.
+- Expense listing, search, creation and details.
+- Expense category selection.
+- Reports page with financial indicators.
+- Reports date-range filters.
+- Monthly financial charts.
+- Expense category visualization.
+- CSV report download.
+- Team member listing and management.
 - Role updates and member removal according to permissions.
+- Business information and name management.
+- Business module activation and deactivation.
 
-**Frontend validation:** production build completed successfully using `npm run build`.
+**Frontend validation:** production build completed successfully using `npm run build`, with functional checks of the main integrated features.
 
-### Remaining MVP development
+### Remaining development
 
-- Customer management screens.
-- Sales management screens.
-- Expense management screens.
-- Business settings and business switching UI.
-- Frontend unit and integration tests.
-- Further end-to-end validation.
+- Further automated frontend unit and integration tests.
+- End-to-end validation of the main user workflows.
+- Additional usability and production-readiness improvements.
 
 ## Future development
 
-The platform is designed to grow through additional modules, such as inventory, invoicing, advanced reporting and subscription management.
+The platform is designed to grow through additional modules and capabilities, such as:
 
-These features are outside the initial MVP scope.
+- Inventory and stock management.
+- Invoicing.
+- Subscription management.
+- Business ownership transfer.
+- Custom expense categories.
+- Expanded frontend automated testing.
+- End-to-end testing.
+
+These features can be introduced progressively while preserving the modular architecture, authorization mechanisms and business data isolation.

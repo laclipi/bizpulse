@@ -14,48 +14,63 @@ import com.bizpulse.sale.SaleStatus;
 
 public interface SaleRepository extends JpaRepository<Sale, Long> {
 
-    List<Sale> findAllByBusinessId(Long businessId);
+        List<Sale> findAllByBusinessId(Long businessId);
 
-    Optional<Sale> findByIdAndBusinessId(Long id, Long businessId);
+        Optional<Sale> findByIdAndBusinessId(Long id, Long businessId);
 
-    @Query("""
-            SELECT COALESCE(SUM(s.amount), 0)
-            FROM Sale s
-            WHERE s.business.id = :businessId
-              AND s.status = :status
-              AND s.saleDate BETWEEN :from AND :to
-            """)
-    BigDecimal sumCompletedSales(
-            @Param("businessId") Long businessId,
-            @Param("status") SaleStatus status,
-            @Param("from") LocalDate from,
-            @Param("to") LocalDate to);
+        @Query("""
+                        SELECT COALESCE(SUM(s.amount), 0)
+                        FROM Sale s
+                        WHERE s.business.id = :businessId
+                          AND s.status = :status
+                          AND s.saleDate BETWEEN :from AND :to
+                        """)
+        BigDecimal sumCompletedSales(
+                        @Param("businessId") Long businessId,
+                        @Param("status") SaleStatus status,
+                        @Param("from") LocalDate from,
+                        @Param("to") LocalDate to);
 
-    @Query("""
-            SELECT COUNT(s)
-            FROM Sale s
-            WHERE s.business.id = :businessId
-              AND s.status = :status
-              AND s.saleDate BETWEEN :from AND :to
-            """)
-    long countCompletedSales(
-            @Param("businessId") Long businessId,
-            @Param("status") SaleStatus status,
-            @Param("from") LocalDate from,
-            @Param("to") LocalDate to);
+        @Query("""
+                        SELECT COUNT(s)
+                        FROM Sale s
+                        WHERE s.business.id = :businessId
+                          AND s.status = :status
+                          AND s.saleDate BETWEEN :from AND :to
+                        """)
+        long countCompletedSales(
+                        @Param("businessId") Long businessId,
+                        @Param("status") SaleStatus status,
+                        @Param("from") LocalDate from,
+                        @Param("to") LocalDate to);
 
-    @Query("""
-            SELECT s.saleDate, SUM(s.amount)
-            FROM Sale s
-            WHERE s.business.id = :businessId
-              AND s.status = :status
-              AND s.saleDate BETWEEN :from AND :to
-            GROUP BY s.saleDate
-            ORDER BY s.saleDate
-            """)
-    List<Object[]> sumCompletedSalesByDate(
-            @Param("businessId") Long businessId,
-            @Param("status") SaleStatus status,
-            @Param("from") LocalDate from,
-            @Param("to") LocalDate to);
+        @Query("""
+                        SELECT s.saleDate, SUM(s.amount)
+                        FROM Sale s
+                        WHERE s.business.id = :businessId
+                          AND s.status = :status
+                          AND s.saleDate BETWEEN :from AND :to
+                        GROUP BY s.saleDate
+                        ORDER BY s.saleDate
+                        """)
+        List<Object[]> sumCompletedSalesByDate(
+                        @Param("businessId") Long businessId,
+                        @Param("status") SaleStatus status,
+                        @Param("from") LocalDate from,
+                        @Param("to") LocalDate to);
+
+        @Query("""
+                        SELECT YEAR(s.saleDate), MONTH(s.saleDate), SUM(s.amount), COUNT(s)
+                        FROM Sale s
+                        WHERE s.business.id = :businessId
+                          AND s.status = :status
+                          AND s.saleDate BETWEEN :from AND :to
+                        GROUP BY YEAR(s.saleDate), MONTH(s.saleDate)
+                        ORDER BY YEAR(s.saleDate), MONTH(s.saleDate)
+                        """)
+        List<Object[]> summarizeCompletedSalesByMonth(
+                        @Param("businessId") Long businessId,
+                        @Param("status") SaleStatus status,
+                        @Param("from") LocalDate from,
+                        @Param("to") LocalDate to);
 }

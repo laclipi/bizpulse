@@ -1,6 +1,6 @@
 # BizPulse — Arquitectura técnica
 
-**Versión:** 2.2  
+**Versión:** 2.3  
 **Estado:** Aprobado
 
 ## 1. Visión del producto
@@ -65,9 +65,12 @@ Paquetes organizados por funcionalidad:
 - `sale`
 - `expense`
 - `dashboard`
+- `reports`
 - `common`
 
 Cada módulo agrupa sus propias entidades, repositorios, servicios, DTOs y controladores cuando corresponde.
+
+El módulo `reports` centraliza la generación de informes financieros. Reutiliza los datos de ventas y gastos existentes y proporciona agregaciones calculadas bajo demanda, sin introducir nuevas entidades persistentes.
 
 ## 5. Organización del frontend
 
@@ -102,6 +105,11 @@ frontend/src/
 │   │   ├── services/
 │   │   └── types/
 │   ├── expenses/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── types/
+│   ├── reports/
 │   │   ├── hooks/
 │   │   ├── pages/
 │   │   ├── services/
@@ -200,6 +208,30 @@ Los indicadores muestran el importe total de los gastos y el número de registro
 La edición y eliminación de gastos no están disponibles en esta versión.
 
 La ruta `/expenses` está integrada en la configuración de rutas de la aplicación.
+
+### Módulo de informes financieros
+
+El módulo `features/reports` proporciona la interfaz de consulta de informes financieros y consume la API REST de Reports.
+
+Sus responsabilidades se distribuyen entre:
+
+- `report.types.ts`: contratos TypeScript para la respuesta de los informes y sus datos agregados.
+- `reportService.ts`: comunicación con los endpoints de informes y exportación CSV.
+- `useReports.ts`: gestión de filtros, carga de informes y estado de la exportación.
+- `ReportsPage.tsx`: presentación de indicadores financieros, gráficos y controles de consulta.
+
+La interfaz permite:
+
+- Consultar los ingresos, gastos y beneficio neto del periodo seleccionado.
+- Visualizar el ticket medio y el número de ventas completadas.
+- Consultar la evolución financiera mensual.
+- Visualizar el desglose de gastos por categoría.
+- Filtrar los informes mediante fechas de inicio y fin.
+- Descargar los informes en formato CSV.
+
+Las visualizaciones utilizan Recharts y consumen los datos agregados proporcionados por el backend.
+
+La ruta `/reports` se integra en la navegación de la aplicación.
 
 ### Módulo de gestión del equipo
 
@@ -352,7 +384,7 @@ El filtro de contexto empresarial comprueba que el usuario autenticado tiene una
 
 El backend no confía únicamente en el identificador enviado por el frontend: todas las consultas empresariales deben quedar limitadas al contexto validado.
 
-Los módulos de clientes, ventas, gastos, dashboard, membresías y configuración empresarial aplican este aislamiento mediante el contexto empresarial validado.
+Los módulos de clientes, ventas, gastos, dashboard, informes, membresías y configuración empresarial aplican este aislamiento mediante el contexto empresarial validado.
 
 La autorización se refuerza mediante comprobaciones específicas de rol en las operaciones restringidas.
 
@@ -439,6 +471,32 @@ La entidad `BusinessModule` representa la activación de un módulo para una emp
 La relación permite almacenar el estado de habilitación y la fecha de activación, manteniendo una configuración independiente para cada empresa.
 
 El catálogo de módulos se mantiene separado de las asignaciones empresariales.
+
+### Informes financieros
+
+Los informes financieros no introducen nuevas tablas ni entidades persistentes.
+
+El módulo `reports` reutiliza las entidades y tablas existentes:
+
+- `sales`: fuente de los ingresos y métricas de ventas.
+- `expenses`: fuente de los gastos.
+- `expense_categories`: catálogo utilizado para agrupar los gastos por categoría.
+
+Los informes se calculan bajo demanda mediante consultas agregadas y operaciones realizadas en el servicio de Reports.
+
+Las métricas incluyen:
+
+- Ingresos procedentes de ventas completadas.
+- Número de ventas completadas.
+- Ticket medio.
+- Gastos totales.
+- Beneficio neto.
+- Evolución financiera mensual.
+- Distribución de gastos por categoría.
+
+Las ventas con estado `CANCELLED` quedan excluidas de los cálculos de ingresos y métricas de ventas.
+
+Los resultados se devuelven mediante DTOs y no se almacenan en la base de datos. La exportación CSV utiliza los mismos cálculos que la respuesta JSON.
 
 ## 10. API REST
 
@@ -717,6 +775,81 @@ Las ventas canceladas quedan excluidas de los indicadores financieros. El númer
 
 Toda la información financiera queda limitada a la empresa activa mediante el contexto empresarial validado.
 
+### Informes financieros
+
+- `GET /api/v1/reports` — Consultar los informes financieros de la empresa activa.
+- `GET /api/v1/reports/export` — Exportar los informes financieros en formato CSV.
+
+Ambos endpoints requieren autenticación, un contexto empresarial activo mediante `X-Business-Id` y los parámetros obligatorios `from` y `to`, con formato `YYYY-MM-DD`.
+
+La fecha inicial no puede ser posterior a la fecha final.
+
+#### Respuesta de informes
+
+El endpoint `GET /api/v1/reports` devuelve un objeto con los siguientes campos:
+
+- `from`: fecha inicial del periodo.
+- `to`: fecha final del periodo.
+- `summary`: resumen financiero agregado.
+- `monthlyData`: evolución financiera mensual.
+- `expensesByCategory`: desglose de gastos por categoría.
+
+El objeto `summary` contiene:
+
+- `totalRevenue`: ingresos procedentes de ventas completadas.
+- `totalExpenses`: gastos totales del periodo.
+- `netProfit`: ingresos menos gastos.
+- `averageTicket`: importe medio de las ventas completadas.
+- `totalSales`: número de ventas completadas.
+
+Las ventas canceladas quedan excluidas de los ingresos, del número de ventas y del ticket medio.
+
+#### Evolución mensual
+
+La colección `monthlyData` contiene los siguientes datos para cada mes:
+
+- `year`: año.
+- `month`: mes.
+- `revenue`: ingresos.
+- `expenses`: gastos.
+- `netProfit`: beneficio neto.
+- `totalSales`: número de ventas completadas.
+
+Los meses sin movimientos se incluyen con valores cero para mantener una secuencia temporal completa.
+
+#### Gastos por categoría
+
+La colección `expensesByCategory` agrupa los gastos del periodo y contiene:
+
+- `category`: nombre de la categoría.
+- `amount`: importe acumulado.
+- `percentage`: porcentaje sobre el total de gastos.
+
+Las categorías se ordenan por importe descendente.
+
+#### Exportación CSV
+
+El endpoint `GET /api/v1/reports/export` devuelve un archivo CSV descargable con tres secciones:
+
+1. Resumen financiero.
+2. Evolución financiera mensual.
+3. Gastos por categoría.
+
+El archivo se entrega con codificación UTF-8 y nombre `bizpulse-reports.csv`.
+
+La exportación reutiliza los cálculos del informe JSON y no almacena resultados en la base de datos.
+
+Los campos CSV se escapan correctamente y se aplica sanitización a valores que podrían interpretarse como fórmulas en aplicaciones de hojas de cálculo.
+
+#### Validación y aislamiento
+
+- Los parámetros `from` y `to` son obligatorios.
+- La fecha inicial no puede ser posterior a la fecha final.
+- Todas las consultas se limitan a la empresa activa.
+- Las ventas canceladas no se incluyen en las métricas de ventas.
+- Los cálculos financieros utilizan `BigDecimal`.
+- Los resultados se calculan bajo demanda y no se persisten.
+
 ## 11. Comunicación frontend-backend
 
 El frontend utiliza Axios como cliente HTTP centralizado.
@@ -757,7 +890,9 @@ La configuración CORS se aplica a `/api/**`. Las peticiones OPTIONS se permiten
 
 La configuración actual está orientada al entorno de desarrollo. Los orígenes permitidos deberán adaptarse al entorno de despliegue.
 
-## 12. Gestión del dashboard en frontend
+## 12. Gestión del dashboard y los informes en frontend
+
+### Dashboard
 
 El módulo `features/dashboard` separa las responsabilidades:
 
@@ -769,6 +904,25 @@ El módulo `features/dashboard` separa las responsabilidades:
 La página consume la respuesta del backend respetando su estructura anidada: los indicadores se obtienen de `summary` y la serie temporal de `dailyData`.
 
 La visualización utiliza Recharts.
+
+### Reports
+
+El módulo `features/reports` separa las responsabilidades:
+
+- `reportService.ts`: comunicación con los endpoints de informes y exportación CSV.
+- `report.types.ts`: contratos TypeScript de los datos financieros.
+- `useReports.ts`: gestión de filtros, carga de datos y estado de exportación.
+- `ReportsPage.tsx`: presentación de indicadores, gráficos y controles de consulta.
+
+La interfaz consume `GET /api/v1/reports` para recuperar los datos financieros agregados.
+
+Los indicadores se obtienen de `summary`, la evolución mensual de `monthlyData` y el desglose de gastos de `expensesByCategory`.
+
+La visualización utiliza Recharts para representar la evolución financiera y la distribución de gastos por categoría.
+
+Los filtros de fechas permiten consultar distintos periodos. La descarga CSV utiliza `GET /api/v1/reports/export` y obtiene el archivo generado por el backend.
+
+Ambos módulos utilizan la instancia compartida de Axios y respetan el contexto empresarial activo.
 
 ## 13. Gestión de propietarios
 
@@ -822,14 +976,24 @@ El proyecto dispone de pruebas unitarias y de integración para:
 - Autorización para impedir actualizaciones por parte de `ADMIN` y `EMPLOYEE`.
 - Consulta y modificación de módulos por empresa.
 - Autorización y aislamiento multiempresa en la gestión de módulos.
+- Cálculos del resumen financiero de Reports.
+- Inclusión de meses sin movimientos en la evolución mensual.
+- Exclusión de ventas canceladas en los informes.
+- Agrupación de gastos por categoría.
+- Filtrado de informes por fechas.
+- Aislamiento multiempresa en los informes.
+- Validación de parámetros temporales y autenticación.
+- Exportación CSV.
 
-**Estado de la suite backend:**
+**Estado de las pruebas de Reports:**
 
-- 85 pruebas automatizadas superadas.
+- 9 pruebas de integración específicas ejecutadas correctamente.
 - 0 fallos.
 - 0 errores.
 
-Para ejecutar las pruebas desde `backend`:
+La suite completa contaba con 85 pruebas superadas antes de incorporar las pruebas de Reports. La ejecución completa posterior a su incorporación queda pendiente de validación.
+
+Para ejecutar todas las pruebas desde `backend`:
 
 ```cmd
 mvnw.cmd test
@@ -868,6 +1032,10 @@ Funcionalidades implementadas:
 - Actualización del nombre de la empresa.
 - Consulta de módulos disponibles.
 - Activación y desactivación de módulos según permisos.
+- Interfaz de informes financieros.
+- Indicadores financieros y visualizaciones de evolución mensual y gastos por categoría.
+- Filtros de fechas.
+- Integración de la descarga de informes en CSV.
 
 **Validaciones realizadas:**
 
@@ -896,11 +1064,14 @@ Las funcionalidades actualmente integradas son:
 - Gestión de ventas.
 - Gestión de gastos.
 - Dashboard financiero.
+- Informes financieros.
 - Gestión de miembros y roles.
 - Configuración empresarial.
 - Gestión de módulos por empresa.
 
 El backend dispone de pruebas automatizadas para los principales casos de uso, reglas de negocio, permisos y aislamiento multiempresa.
+
+El módulo Reports proporciona agregaciones financieras bajo demanda, evolución mensual, desglose de gastos por categoría y exportación CSV. Reutiliza las entidades de ventas y gastos existentes, sin añadir tablas de informes.
 
 El frontend consume los servicios del backend mediante una configuración HTTP compartida y organiza las funcionalidades por dominio.
 
@@ -914,10 +1085,10 @@ Las siguientes funcionalidades quedan fuera del alcance actual y podrán incorpo
 
 - Inventario y control de existencias.
 - Facturación.
-- Informes avanzados.
 - Gestión de suscripciones.
 - Transferencia de propiedad empresarial.
 - Ampliación de las pruebas automatizadas del frontend.
 - Pruebas end-to-end de los principales flujos de usuario.
+- Mejoras adicionales en las visualizaciones e informes financieros.
 
 Las nuevas funcionalidades deberán respetar la arquitectura modular, los mecanismos de autorización y el aislamiento multiempresa existentes.
